@@ -1,0 +1,9 @@
+{
+  "name": "こもっち v5",
+  "short_name": "こもっちv5",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8f4ec",
+  "theme_color": "#f8f4ec",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

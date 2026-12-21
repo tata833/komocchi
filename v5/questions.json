@@ -1,0 +1,149 @@
+{
+  "version": 4,
+  "brand": "こもっち",
+  "event": "プロジェクト制作実習2　中間発表会",
+  "eventId": "pj2-chukan-2026",
+  "device": {
+    "label": "こもっち",
+    "prefixes": [
+      "KOMOCCHI",
+      "MyDevice"
+    ]
+  },
+  "match": {
+    "near": -61,
+    "exit": -76,
+    "aura": -85,
+    "brightness": 60,
+    "group": false
+  },
+  "display": {
+    "mode": "color",
+    "countColor": 7,
+    "zeroAsOne": true
+  },
+  "features": {
+    "ng": true
+  },
+  "ring": {
+    "startAngle": 0,
+    "clockwise": true
+  },
+  "questions": [
+    {
+      "id": "qmvsutjqn",
+      "type": "single",
+      "title": [
+        "今日の気分は？"
+      ],
+      "hint": "一つだけ選んでください",
+      "color": 1,
+      "leds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "choices": [
+        {
+          "label": "さいこう！"
+        },
+        {
+          "label": "ふつう"
+        },
+        {
+          "label": "びみょう"
+        }
+      ]
+    },
+    {
+      "id": "qmw1p0i0p",
+      "type": "single",
+      "title": [
+        "朝型？夜型？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 3,
+      "leds": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "choices": [
+        {
+          "label": "朝型"
+        },
+        {
+          "label": "夜型"
+        }
+      ]
+    },
+    {
+      "id": "qmw1p10vr",
+      "type": "single",
+      "title": [
+        "一番好きな季節は？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 2,
+      "leds": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "choices": [
+        {
+          "label": "春"
+        },
+        {
+          "label": "夏"
+        },
+        {
+          "label": "秋"
+        },
+        {
+          "label": "冬"
+        }
+      ]
+    },
+    {
+      "id": "qmw1p27w5",
+      "type": "single",
+      "title": [
+        "休日はどう過ごす？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 4,
+      "leds": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "choices": [
+        {
+          "label": "外に出かける"
+        },
+        {
+          "label": "家でゆっくり"
+        },
+        {
+          "label": "趣味に没頭"
+        },
+        {
+          "label": "予定でいっぱい"
+        }
+      ]
+    }
+  ]
+}
