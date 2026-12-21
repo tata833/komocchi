@@ -1,25 +1,28 @@
-// M5Stack AtomS3 Lite + WS2812B 24連リング — 近接マッチ版 v4
+// M5Stack AtomS3 Lite + WS2812B 24連リング — 近接マッチ版 v5
 //
-// ・スマホ(Web/アプリ)から「各問題の回答」「一致時に光らせるLED・色」「イベント設定」を登録
+// ・スマホ(Web)から「各問題の回答」「一致時に光らせるLED・色」「イベント設定」「表示形式」を登録
 // ・同じイベントのAtom同士で「互いに最寄り」になった相手とだけ照合
-// ・1問でも同じ回答があれば、その問題に対応するLEDをその回答の色で点灯
 // ・通常時はリング消灯
 //
-// v4 で追加したこと（中間発表の講評を受けた改良）
-// ・イベントID   : 同じイベントのバッジ同士だけ照合する（別イベントとは反応しない）
-// ・話しかけOK/NG: ボタン長押し(1〜5秒)で切替。NG中は照合せず、回答も発信しない
-// ・気配         : 遠めに一致する人がいると、リング全体が弱く呼吸するように光る
-// ・合図と同期   : 照合中に二人ともボタンを短く押すと、両方のリングが回って全点灯する
-// ・グループモード: 最寄り1台ではなく、範囲内の全員との一致をまとめて表示する
-// ・距離の閾値・明るさ・グループモードをWeb(questions.json)から登録できる
+// v5 で変えたこと（12/21 の打ち合わせを受けて）
+// ・表示形式を2つ用意し、Webの運営ページから切り替える（書き込み直しは不要）
+//     ① 個数表示 : 一致した数だけ、リングを区画ごとに1色で点灯する
+//     ② 色分け表示: 一致した質問の区画を、その質問の色で点灯する（v4と同じ）
+// ・共通点0個と1個を同じ表示にできる（運営ページで切替。①で有効）
+// ・話しかけOK/NG機能を運営ページで有効/無効にできる（無効のときは常にOK）
+// ・質問の枠を 8 → 12 に増やした（アドバタイズの回答を 4 → 6 バイトに。PROTO=4）
+// ・5秒以上の長押しは「登録を消去」から「電源オフ（スリープ）」に変更。短く押すと起動
+//   登録の消去は運営ページの診断タブ（clear コマンド）で行う
+// ・新電源（602025×3並列＋充電放電モジュール）に合わせて LED の電流制限を 150mA に下げた
 //
-// ボタン: 短く押す=合図 / 1〜5秒長押し=話しかけOK⇔NG / 5秒以上=登録を消去
+// ボタン: 短く押す=合図 / 1〜5秒長押し=話しかけOK⇔NG（NG機能が有効なときだけ） / 5秒以上=電源オフ
 //
 // 仕組み: 各Atomが「イベントID」「状態フラグ」「自分の回答」「自分にとって最寄りの相手のID」を
 //         アドバタイズに載せて発信。相手の発信に自分のIDがあれば「互いに最寄り」
 //
 // ボード: "M5AtomS3"（または ESP32S3 Dev Module） / Tools > USB CDC On Boot: Enabled
 // ライブラリ: FastLED
+// 書き込みのときは、AtomからGroveのプラグを抜いてからUSB-CでPCにつなぐ
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
@@ -28,6 +31,8 @@
 #include <BLEAdvertisedDevice.h>
 #include <Preferences.h>
 #include <FastLED.h>
+#include "esp_sleep.h"
+#include "driver/gpio.h"
 
 // ===== 台ごとに変える =====
 #define DEVICE_NAME      "MyDevice-01"   // 2台目は "MyDevice-02"。11文字以内
@@ -38,7 +43,8 @@
 #define STATUS_CHAR_UUID "b5f3a1c2-4d2e-4f8a-9c1b-2a7e3d5f6a01"
 #define DEBUG_CHAR_UUID  "b5f3a1c3-4d2e-4f8a-9c1b-2a7e3d5f6a01"   // デバッグ情報（読み出し）
 #define SIM_MS           30000   // 仮想の相手を有効にしておく時間
-#define NQ               8      // 問題数の上限（Web側の問題はこれ以下にする）
+#define NQ               12      // 枠の数の上限（Web側の枠はこれ以下にする）
+#define ANS_BYTES        (NQ / 2)  // 回答は1枠4bit → 6バイト
 
 // ===== 近接判定の初期値（Webから t=近く,切れる,気配 で上書きできる）=====
 #define DEF_NEAR      61    // -61dBm より強いと「範囲内」
@@ -53,19 +59,28 @@
 #define WAVE_MS       10000 // 合図の有効時間（この間に相手も押せば同期）
 #define SYNC_MS       2000  // 同期演出の長さ
 #define OKFLASH_MS    900   // OK/NG切替の表示時間
+#define LONG_MS       1000  // これ以上押すと長押し（OK/NG切替）
+#define SLEEP_MS      5000  // これ以上押すと電源オフ
+
+// ===== 表示形式（Webから d= で切り替える）=====
+#define DISP_COUNT    0     // ① 個数表示
+#define DISP_COLOR    1     // ② 色分け表示
 
 // ===== ハード =====
 #define LED_PIN     2    // GroveのG2（黄線）→ リングのDI。光らなければ 1 に変更
 #define LED_NUM     24   // リングのLED数（40個まで。それ以上はデータ形式の拡張が必要）
 #define STATUS_PIN  35
 #define BTN_PIN     41
-#define MAX_MA      400  // USB給電向けの電流制限（24個全灯で最大約1.4A流れるため）
+#define MAX_MA      150  // 新電源（602025×3並列＋充電放電モジュール）向けの電流制限。USB給電だけなら400でも可
 
 const uint16_t COMPANY_ID = 0xFFFF;
-const uint8_t  MAGIC0 = 'H', MAGIC1 = 'X', PROTO = 3;
+const uint8_t  MAGIC0 = 'H', MAGIC1 = 'X', PROTO = 4;
 const uint64_t ALL_LEDS = (1ULL << LED_NUM) - 1;
 const uint8_t  FLAG_OK = 0x01, FLAG_WAVE = 0x02, FLAG_GROUP = 0x04;
-#define ADV_LEN 15   // cid(2) magic(2) proto(1) event(2) flags(1) ans(4) nearest(3)
+// cid(2) magic(2) proto(1) event(2) flags(1) ans(6) nearest(3)
+#define ADV_LEN   (8 + ANS_BYTES + 3)
+#define ADV_ANS   8
+#define ADV_NEAR  (8 + ANS_BYTES)
 
 CRGB hexLeds[LED_NUM];
 CRGB statusLed[1];
@@ -78,21 +93,27 @@ BLEScan *scanner;
 
 // ---- 自分の登録内容 ----
 uint8_t  answers[NQ];   // 0=未回答, 1〜15=選んだ選択肢
-uint8_t  qcolor[NQ];    // 一致時の色（パレット番号）
-uint64_t qmask[NQ];     // 一致時に光らせるLED
+uint8_t  qcolor[NQ];    // 一致時の色（パレット番号）②で使う
+uint64_t qmask[NQ];     // 一致時に光らせるLED ②で使う
 uint8_t  myId[3];       // 自分のBLEアドレス下位3バイト
 uint16_t eventHash = 0; // イベントID（Webでハッシュ化した16bit）
 int      nearRssi = -DEF_NEAR, exitRssi = -DEF_EXIT, auraRssi = -DEF_AURA;
 uint8_t  bright = DEF_BRIGHT;
 bool     groupMode = false;
+uint8_t  dispMode = DISP_COLOR;  // 表示形式
+uint8_t  countColor = 7;         // ①の色（パレット番号）
+uint8_t  segCount = 0;           // ①でリングを分ける区画の数（=使っている枠の数）
+bool     zeroAsOne = true;       // 共通点0個のときも1個と同じ表示にする（①）
+bool     ngEnabled = true;       // 話しかけOK/NG機能
 
 // ---- 状態 ----
 bool talkOk = true;               // 話しかけOK（本体に保存）
 unsigned long waveUntil = 0;      // 合図中
 unsigned long syncUntil = 0;      // 同期演出中
 unsigned long okFlashUntil = 0;   // OK/NG切替の表示中
+unsigned long holdStart = 0;      // ボタンを押し始めた時刻（長押しの表示用。0=押していない）
 bool syncFired = false;           // 今回の合図で同期済み
-uint8_t heldAns[4];               // 一致表示に使う相手の回答（途切れても保持）
+uint8_t heldAns[ANS_BYTES];       // 一致表示に使う相手の回答（途切れても保持）
 
 volatile bool phoneConnected = false;
 volatile bool scanDone = true;
@@ -112,7 +133,7 @@ unsigned long testUntil = 0;              // LEDテスト（番号順に点灯�
 // ---- デバッグ: 仮想の相手（合図済み・同じイベント・OKとして扱う）----
 bool simActive = false;
 unsigned long simUntil = 0;
-uint8_t simAns[4] = {0, 0, 0, 0};
+uint8_t simAns[ANS_BYTES] = {0};
 bool dbgMutual = false, dbgMatched = false;
 bool lastMatched = false;
 
@@ -121,8 +142,8 @@ struct Peer {
   bool used;
   uint8_t addr[6];
   uint8_t flags;
-  uint8_t ans[4];        // 回答(4bit×8問)
-  uint8_t nearestId[3];  // 相手にとっての最寄り
+  uint8_t ans[ANS_BYTES];  // 回答(4bit×12枠)
+  uint8_t nearestId[3];    // 相手にとっての最寄り
   float rssi;
   bool inRange;
   uint32_t lastSeen;
@@ -172,22 +193,27 @@ String getVal(const String &s, const char *key) {
   return src.substring(st, en < 0 ? src.length() : en);
 }
 
-uint8_t nibOf(const uint8_t a[4], int q) { return (a[q / 2] >> ((q % 2) ? 0 : 4)) & 0x0F; }
-void setNib(uint8_t a[4], int q, uint8_t v) {
+uint8_t nibOf(const uint8_t *a, int q) { return (a[q / 2] >> ((q % 2) ? 0 : 4)) & 0x0F; }
+void setNib(uint8_t *a, int q, uint8_t v) {
   if (q % 2) a[q / 2] = (a[q / 2] & 0xF0) | (v & 0x0F);
   else       a[q / 2] = (a[q / 2] & 0x0F) | (v << 4);
 }
 bool waving() { return (long)(waveUntil - millis()) > 0; }
 
-// 形式: v=3;e=<4桁>;a=<8桁>;c=<8桁>;m=<10桁×8>;t=<近く>,<切れる>,<気配>;b=<明るさ>;g=<0|1>
-//   e: イベントID(16進4桁)  a: 各問の回答(16進1桁, 0=未回答)  c: 各問の色  m: 各問のLED(16進10桁)
+// 形式: v=4;e=<4桁>;a=<枠数>;c=<枠数>;m=<10桁×枠数>;t=<近く>,<切れる>,<気配>;b=<明るさ>;g=<0|1>
+//       ;d=<0|1>;k=<色>;s=<区画数>;z=<0|1>;n=<0|1>
+//   e: イベントID(16進4桁)  a: 各枠の回答(16進1桁, 0=未回答)  c: 各枠の色  m: 各枠のLED(16進10桁)
 //   t: 電波の閾値(dBmの絶対値)  b: 明るさ(5〜255)  g: グループモード
-//   v=2（e, t, b, g なし）も受け付ける。足りない値は初期値になる
+//   d: 表示形式(0=①個数 1=②色分け)  k: ①の色  s: ①の区画数(1〜12)
+//   z: 共通点0個を1個と同じ表示にする  n: 話しかけOK/NG機能を使う
+//   a・c は12桁より短くてもよい（残りは未回答）。v=3（8枠）もそのまま受け付ける
+//   足りない値は初期値になる
 bool parseConfig(const String &s) {
   String a = getVal(s, "a"), c = getVal(s, "c"), m = getVal(s, "m");
-  if (a.length() != NQ || c.length() != NQ || m.length() != NQ * 10) {
-    Serial.printf("parse NG: 長さ a=%d c=%d m=%d（正しくは %d %d %d）\n",
-                  a.length(), c.length(), m.length(), NQ, NQ, NQ * 10);
+  int n = a.length();
+  if (n < 1 || n > NQ || c.length() != (unsigned)n || m.length() != (unsigned)n * 10) {
+    Serial.printf("parse NG: 長さ a=%d c=%d m=%d（a は1〜%d、c は a と同じ、m は a の10倍）\n",
+                  a.length(), c.length(), m.length(), NQ);
     return false;
   }
   if (!allHex(a + c + m)) { Serial.println("parse NG: 16進数でない文字"); return false; }
@@ -211,21 +237,35 @@ bool parseConfig(const String &s) {
   if (bs.length()) b = constrain(bs.toInt(), 5, 255);
   String gs = getVal(s, "g");
 
+  String ds = getVal(s, "d"), ks = getVal(s, "k"), ss = getVal(s, "s"), zs = getVal(s, "z"), ns = getVal(s, "n");
+  int k = ks.length() ? constrain(ks.toInt(), 1, 8) : 7;
+  int sc = ss.length() ? constrain(ss.toInt(), 1, NQ) : n;
+
   for (int i = 0; i < NQ; i++) {
-    answers[i] = hexNibble(a[i]);
-    qcolor[i]  = hexNibble(c[i]);
-    qmask[i]   = strtoull(m.substring(i * 10, i * 10 + 10).c_str(), nullptr, 16) & ALL_LEDS;
+    if (i < n) {
+      answers[i] = hexNibble(a[i]);
+      qcolor[i]  = hexNibble(c[i]);
+      qmask[i]   = strtoull(m.substring(i * 10, i * 10 + 10).c_str(), nullptr, 16) & ALL_LEDS;
+    } else {
+      answers[i] = 0; qcolor[i] = 0; qmask[i] = 0;
+    }
   }
   eventHash = ev;
   nearRssi = -tn; exitRssi = -te; auraRssi = -ta;
   bright = b;
   groupMode = (gs == "1");
+  dispMode = (ds == "0") ? DISP_COUNT : DISP_COLOR;   // 指定なし（v=3）は②
+  countColor = k;
+  segCount = sc;
+  zeroAsOne = (zs != "0");                            // 指定なしは「同じにする」
+  ngEnabled = (ns != "0");                            // 指定なしは「使う」
+  if (!ngEnabled && !talkOk) { talkOk = true; prefs.putBool("ok", true); }
   FastLED.setBrightness(bright);
   return true;
 }
 
 String emptyConfig() {
-  String s = "v=3;e=0000;a=";
+  String s = "v=4;e=0000;a=";
   for (int i = 0; i < NQ; i++) s += "0";
   s += ";c=";
   for (int i = 0; i < NQ; i++) s += "0";
@@ -254,9 +294,10 @@ void updateAdvertising() {
   d[5] = eventHash & 0xFF; d[6] = eventHash >> 8;
   d[7] = myFlags();
   // NG中は回答を発信しない（情報開示のリスク対策）
-  for (int k = 0; k < 4; k++) d[8 + k] = talkOk ? ((answers[2 * k] << 4) | (answers[2 * k + 1] & 0x0F)) : 0;
-  if (talkOk && hasNearest) memcpy(&d[12], &nearestAddr[3], 3);
-  else memset(&d[12], 0, 3);
+  for (int k = 0; k < ANS_BYTES; k++)
+    d[ADV_ANS + k] = talkOk ? ((answers[2 * k] << 4) | (answers[2 * k + 1] & 0x0F)) : 0;
+  if (talkOk && hasNearest) memcpy(&d[ADV_NEAR], &nearestAddr[3], 3);
+  else memset(&d[ADV_NEAR], 0, 3);
 
   BLEAdvertisementData adv;
   adv.setFlags(0x06);
@@ -266,7 +307,7 @@ void updateAdvertising() {
 #else
   adv.setManufacturerData(std::string((const char *)d, sizeof(d)));
 #endif
-  // 名前はスキャン応答側へ（アドバタイズ本体31バイトに収めるため）
+  // 名前はスキャン応答側へ（アドバタイズ本体31バイトに収めるため。今は 3+2+17=22バイト）
   BLEAdvertisementData resp;
   resp.setCompleteServices(BLEUUID(SERVICE_UUID));
   resp.setName(DEVICE_NAME);
@@ -321,8 +362,8 @@ class ScanCB : public BLEAdvertisedDeviceCallbacks {
     }
     Peer &p = peers[idx];
     p.flags = d[7];
-    memcpy(p.ans, &d[8], 4);
-    memcpy(p.nearestId, &d[12], 3);
+    memcpy(p.ans, &d[ADV_ANS], ANS_BYTES);
+    memcpy(p.nearestId, &d[ADV_NEAR], 3);
     p.rssi = p.rssi * 0.8f + rssi * 0.2f;   // ゆらぎを平滑化（大きいほどなめらか・反応は遅め）
     p.lastSeen = now;
     if (!p.inRange && p.rssi > nearRssi) p.inRange = true;
@@ -340,17 +381,20 @@ void keepScanning() {
   scanner->start(2, onScanComplete, false);
 }
 
-bool anyMatch(const uint8_t peerAns[4]) {
-  for (int q = 0; q < NQ; q++) {
-    if (answers[q] == 0) continue;
-    if (nibOf(peerAns, q) == answers[q]) return true;
-  }
-  return false;
+// 相手と一致した枠の数
+int matchCount(const uint8_t *peerAns) {
+  int n = 0;
+  for (int q = 0; q < NQ; q++) if (answers[q] && nibOf(peerAns, q) == answers[q]) n++;
+  return n;
 }
+bool anyMatch(const uint8_t *peerAns) { return matchCount(peerAns) > 0; }
+
+// 共通点0個でも光らせるか（①で「0個と1個を同じ表示」のとき）
+bool lightWithoutMatch() { return dispMode == DISP_COUNT && zeroAsOne; }
 
 // 最寄りの相手を決め、「互いに最寄り」かどうかを判定
 // 戻り値: 互いに最寄りの相手が見つかったら true（その回答を peerAns、状態を peerFlags に入れる）
-bool updatePairing(uint8_t peerAns[4], bool &oneSided, uint8_t &peerFlags) {
+bool updatePairing(uint8_t *peerAns, bool &oneSided, uint8_t &peerFlags) {
   uint32_t now = millis();
   bool mutual = false;
   oneSided = false;
@@ -382,7 +426,7 @@ bool updatePairing(uint8_t peerAns[4], bool &oneSided, uint8_t &peerFlags) {
     if (memcmp(peers[chosen].nearestId, myId, 3) == 0) {   // 相手の最寄りも自分
       mutual = true;
       oneSided = false;
-      memcpy(peerAns, peers[chosen].ans, 4);
+      memcpy(peerAns, peers[chosen].ans, ANS_BYTES);
       peerFlags = peers[chosen].flags;
     }
   }
@@ -393,12 +437,14 @@ bool updatePairing(uint8_t peerAns[4], bool &oneSided, uint8_t &peerFlags) {
 }
 
 // グループモード: 範囲内の全員との一致をまとめる
-// outAns には「誰かと一致した問題だけ自分の回答、それ以外は0」を入れる（drawMasks にそのまま渡せる形）
-bool groupMatch(uint8_t outAns[4], bool &peerWave) {
-  memset(outAns, 0, 4);
+// outAns には「誰かと一致した枠だけ自分の回答、それ以外は0」を入れる（drawMatch にそのまま渡せる形）
+// 戻り値: 光らせる相手がいれば true（一致した人。0個でも光らせる設定なら範囲内の誰か）
+bool groupMatch(uint8_t *outAns, bool &peerWave) {
+  memset(outAns, 0, ANS_BYTES);
   peerWave = false;
   bool any = false;
   uint32_t now = millis();
+  bool lightAll = lightWithoutMatch();
   portENTER_CRITICAL(&peerMux);
   for (int i = 0; i < MAX_PEERS; i++) {
     Peer &p = peers[i];
@@ -407,7 +453,7 @@ bool groupMatch(uint8_t outAns[4], bool &peerWave) {
     for (int q = 0; q < NQ; q++) {
       if (answers[q] && nibOf(p.ans, q) == answers[q]) { setNib(outAns, q, answers[q]); hit = true; }
     }
-    if (hit) { any = true; if (p.flags & FLAG_WAVE) peerWave = true; }
+    if (hit || lightAll) { any = true; if (p.flags & FLAG_WAVE) peerWave = true; }
   }
   portEXIT_CRITICAL(&peerMux);
   return any;
@@ -477,8 +523,12 @@ void startWave() {
   advDirty = true;
 }
 
-// 話しかけOK⇔NG（ボタン長押し）
+// 話しかけOK⇔NG（ボタン長押し）。NG機能を使わない設定では何もしない
 void toggleTalkOk() {
+  if (!ngEnabled) {
+    if (phoneConnected) { statusChar->setValue("NGOFF"); statusChar->notify(); }
+    return;
+  }
   talkOk = !talkOk;
   prefs.putBool("ok", talkOk);
   waveUntil = 0;
@@ -500,11 +550,12 @@ void handlePending() {
 
   Serial.println("recv: " + cfg);
 
-  // ---- デバッグ用コマンド ----
-  if (cfg.startsWith("sim=")) {          // 仮想の相手: sim=<回答8桁>
+  // ---- デバッグ・運営用コマンド ----
+  if (cfg.startsWith("sim=")) {          // 仮想の相手: sim=<回答 1〜12桁>
     String a = cfg.substring(4);
-    if (a.length() == NQ && allHex(a)) {
-      for (int k = 0; k < 4; k++) simAns[k] = (hexNibble(a[2 * k]) << 4) | hexNibble(a[2 * k + 1]);
+    if (a.length() >= 1 && a.length() <= NQ && allHex(a)) {
+      memset(simAns, 0, ANS_BYTES);
+      for (unsigned int q = 0; q < a.length(); q++) setNib(simAns, q, hexNibble(a[q]));
       simActive = true;
       simUntil = millis() + SIM_MS;
       statusChar->setValue("SIM");
@@ -518,6 +569,13 @@ void handlePending() {
   if (cfg == "test")     { startLedTest(); statusChar->setValue("TEST"); statusChar->notify(); return; }
   if (cfg == "wave")     { startWave(); statusChar->setValue(talkOk ? "WAVE" : "NG"); statusChar->notify(); return; }
   if (cfg == "toggleok") { toggleTalkOk(); return; }   // 返事は toggleTalkOk が送る
+  if (cfg == "clear") {                                // 登録を消去（閉会後の運営作業）
+    String e = emptyConfig();
+    parseConfig(e);
+    saveAndApply(e);
+    statusChar->setValue("RESET"); statusChar->notify();
+    return;
+  }
 
   if (parseConfig(cfg)) {
     saveAndApply(cfg);
@@ -530,21 +588,56 @@ void handlePending() {
 }
 
 // ================= 表示 =================
-void drawMasks(const uint8_t peerAns[4], bool onlyMatched, uint8_t level) {
+
+// ② 色分け: 一致した枠（onlyMatched=false なら回答した全枠）を、その枠の色で点灯
+void drawMasks(const uint8_t *peerAns, bool onlyMatched, uint8_t level) {
   fill_solid(hexLeds, LED_NUM, CRGB::Black);
   for (int q = 0; q < NQ; q++) {
     if (answers[q] == 0) continue;
-    if (onlyMatched && nibOf(peerAns, q) != answers[q]) continue;   // この問題は不一致
+    if (onlyMatched && nibOf(peerAns, q) != answers[q]) continue;   // この枠は不一致
     CRGB col = colorOf(qcolor[q]);
     col.nscale8(level);
     for (int i = 0; i < LED_NUM; i++) if ((qmask[q] >> i) & 1) hexLeds[i] = col;
   }
 }
 
+// ① 個数: リングを segCount 個の区画に分け、0番から n 区画を1色で点灯
+void drawCount(int n, uint8_t level) {
+  fill_solid(hexLeds, LED_NUM, CRGB::Black);
+  int segs = segCount > 0 ? segCount : 1;
+  n = constrain(n, 0, segs);
+  int to = (n * LED_NUM + segs / 2) / segs;   // n 区画ぶんの終わり（Webの autoAssign と同じ丸め）
+  CRGB col = colorOf(countColor);
+  col.nscale8(level);
+  for (int i = 0; i < to; i++) hexLeds[i] = col;
+}
+
+// 一致したときの表示（表示形式で切り替え）
+void drawMatch(const uint8_t *peerAns, uint8_t level) {
+  if (dispMode == DISP_COUNT) {
+    int n = matchCount(peerAns);
+    if (n == 0 && zeroAsOne) n = 1;          // 0個と1個を同じ表示にする
+    drawCount(n, level);
+  } else {
+    drawMasks(peerAns, true, level);
+  }
+}
+
+// 登録内容の確認（全部一致したときの光り方）
+void drawPreview() {
+  if (dispMode == DISP_COUNT) {
+    int n = 0;
+    for (int q = 0; q < NQ; q++) if (answers[q]) n++;
+    drawCount(n, 255);
+  } else {
+    drawMasks(heldAns, false, 255);
+  }
+}
+
 // 同期演出: 一致した色の光が2周回って、全体がふわっと点いて消える
 void drawSync(unsigned long t) {
   CRGB base[LED_NUM];
-  drawMasks(heldAns, true, 255);
+  drawMatch(heldAns, 255);
   for (int i = 0; i < LED_NUM; i++) base[i] = hexLeds[i] ? hexLeds[i] : WARM;
   const unsigned long SPIN = 1400;
   if (t < SPIN) {
@@ -561,8 +654,13 @@ void drawSync(unsigned long t) {
   }
 }
 
-void drawHex(bool matched, const uint8_t peerAns[4], bool aura, bool meWave) {
+void drawHex(bool matched, const uint8_t *peerAns, bool aura, bool meWave) {
   unsigned long now = millis();
+  if (holdStart && now - holdStart >= LONG_MS) {   // 長押し中: 電源オフまでの残りを、リングが埋まっていく表示で示す
+    int lit = (int)((now - holdStart - LONG_MS) * LED_NUM / (SLEEP_MS - LONG_MS));
+    for (int i = 0; i < LED_NUM; i++) hexLeds[i] = (i < lit) ? CRGB(60, 60, 60) : CRGB::Black;
+    return;
+  }
   if (now < testUntil) {    // LEDテスト: 0番=赤、1番から白で順に点灯（向きと配線の確認用）
     int k = (int)((now - (testUntil - LED_NUM * 80 - 300)) / 80);
     for (int i = 0; i < LED_NUM; i++)
@@ -585,8 +683,8 @@ void drawHex(bool matched, const uint8_t peerAns[4], bool aura, bool meWave) {
     }
     return;
   }
-  if (now < previewUntil) { // 登録内容の確認（全問一致したときの光り方）
-    drawMasks(peerAns, false, 255);
+  if (now < previewUntil) { // 登録内容の確認（全部一致したときの光り方）
+    drawPreview();
     return;
   }
   if (!talkOk) {            // NG中: 0番だけ暗い赤（本人と周りへのサイン）
@@ -599,7 +697,7 @@ void drawHex(bool matched, const uint8_t peerAns[4], bool aura, bool meWave) {
   static unsigned long lastMatchAt = 0;
   if (matched) {
     if (!lastMatched) matchSince = now;      // 消えていた状態から点くときだけフェードイン
-    memcpy(heldAns, peerAns, 4);
+    memcpy(heldAns, peerAns, ANS_BYTES);
     lastMatchAt = now;
     lastMatched = true;
   }
@@ -614,7 +712,7 @@ void drawHex(bool matched, const uint8_t peerAns[4], bool aura, bool meWave) {
     uint8_t out = (since < HOLD_MS) ? 255 : (uint8_t)(255 - (since - HOLD_MS) * 255 / FADE_OUT_MS);
     uint8_t lv = min(in, out);
     if (meWave) lv = scale8(lv, beatsin8(90, 120, 255));   // 合図中: 相手の合図を待って脈打つ
-    drawMasks(heldAns, true, lv);
+    drawMatch(heldAns, lv);
   } else {
     lastMatched = false;
     fill_solid(hexLeds, LED_NUM, CRGB::Black);
@@ -636,42 +734,71 @@ void drawStatus(bool mutual, bool oneSided) {
   else                 statusLed[0] = CRGB::Black;
 }
 
-// 短く押す: 合図 / 1〜5秒長押し: 話しかけOK⇔NG / 5秒以上: 登録を消去
+// ================= 電源オフ（スリープ）=================
+// GPIO41 は RTC GPIO ではなくディープスリープから起こせないので、ライトスリープを使う。
+// 起きたら再起動して、BLEを最初から立ち上げ直す（スリープ前にBLEを止めるため）。
+// 電源オフ中に電池が外れても、次に電源が入ったときはオフのまま（prefs の "off"）。
+void sleepUntilButton() {
+  fill_solid(hexLeds, LED_NUM, CRGB::Black);
+  statusLed[0] = CRGB::Black;
+  FastLED.show();
+  while (digitalRead(BTN_PIN) == LOW) delay(10);   // 押したままだとすぐ起きるので、離すまで待つ
+  delay(50);
+  gpio_wakeup_enable((gpio_num_t)BTN_PIN, GPIO_INTR_LOW_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  while (true) {
+    if (esp_light_sleep_start() != ESP_OK) delay(100);   // 眠れなかったときはボタンの見張りだけ続ける
+    if (digitalRead(BTN_PIN) == LOW) {
+      delay(50);                                         // ノイズで起きたときは眠り直す
+      if (digitalRead(BTN_PIN) == LOW) break;
+    }
+  }
+  prefs.putBool("off", false);
+  while (digitalRead(BTN_PIN) == LOW) delay(10);       // 起動の短押しを合図と取り違えないよう、離すまで待つ
+  esp_restart();
+}
+
+void powerOff() {
+  Serial.println("電源オフ");
+  prefs.putBool("off", true);
+  if (phoneConnected) { statusChar->setValue("OFF"); statusChar->notify(); delay(100); }
+  scanner->stop();
+  BLEDevice::getAdvertising()->stop();
+  BLEDevice::deinit(false);
+  sleepUntilButton();
+}
+
+// 短く押す: 合図 / 1〜5秒長押し: 話しかけOK⇔NG / 5秒以上: 電源オフ
 void checkButton() {
   static unsigned long pressedAt = 0;
   if (digitalRead(BTN_PIN) == LOW) {
     if (pressedAt == 0) pressedAt = millis();
-    if (millis() - pressedAt > 5000) {
-      String e = emptyConfig();
-      parseConfig(e);
-      saveAndApply(e);
-      if (phoneConnected) { statusChar->setValue("RESET"); statusChar->notify(); }
-      pressedAt = 0;
-      while (digitalRead(BTN_PIN) == LOW) delay(10);
-    }
+    holdStart = pressedAt;
+    if (millis() - pressedAt >= SLEEP_MS) { holdStart = 0; powerOff(); }
   } else {
     if (pressedAt != 0) {
       unsigned long held = millis() - pressedAt;
-      if (held > 50 && held < 1000) startWave();
-      else if (held >= 1000) toggleTalkOk();
+      if (held > 50 && held < LONG_MS) startWave();
+      else if (held >= LONG_MS) toggleTalkOk();
     }
     pressedAt = 0;
+    holdStart = 0;
   }
 }
 
 // デバッグ情報をまとめる（Webのデバッグ画面が読み出す）
-// 1行目: me=<自分ID>;a=<回答>;mu=<互いに最寄り>;mt=<一致>;sim=<仮想相手>;ph=<スマホ接続>;ok=;wv=;ev=;g=
-// 2行目以降: p=<ID>,<RSSI>,<範囲内>,<自分の最寄り>,<相手の最寄りが自分>,<回答>,<フラグ>
+// 1行目: me=<自分ID>;a=<回答>;mu=<互いに最寄り>;mt=<点灯>;sim=<仮想相手>;ph=<スマホ接続>;ok=;wv=;ev=;g=;d=;n=;z=
+// 2行目以降: p=<ID>,<RSSI>,<範囲内>,<自分の最寄り>,<相手の最寄りが自分>,<回答12桁>,<フラグ>
 void updateDebugValue() {
   static unsigned long last = 0;
   if (millis() - last < 300) return;
   last = millis();
-  char buf[600];
+  char buf[640];
   int n = snprintf(buf, sizeof(buf), "me=%02X%02X%02X;a=", myId[0], myId[1], myId[2]);
   for (int q = 0; q < NQ; q++) n += snprintf(buf + n, sizeof(buf) - n, "%X", answers[q]);
-  n += snprintf(buf + n, sizeof(buf) - n, ";mu=%d;mt=%d;sim=%d;ph=%d;ok=%d;wv=%d;ev=%04X;g=%d",
+  n += snprintf(buf + n, sizeof(buf) - n, ";mu=%d;mt=%d;sim=%d;ph=%d;ok=%d;wv=%d;ev=%04X;g=%d;d=%d;n=%d;z=%d",
                 dbgMutual, dbgMatched, simActive ? (int)((simUntil - millis()) / 1000) + 1 : 0, phoneConnected,
-                talkOk, waving(), eventHash, groupMode);
+                talkOk, waving(), eventHash, groupMode, dispMode, ngEnabled, zeroAsOne);
   Peer copy[MAX_PEERS];
   portENTER_CRITICAL(&peerMux);
   memcpy(copy, peers, sizeof(peers));
@@ -680,10 +807,11 @@ void updateDebugValue() {
     if (!copy[i].used) continue;
     bool isNearest = hasNearest && memcmp(copy[i].addr, nearestAddr, 6) == 0;
     bool back = memcmp(copy[i].nearestId, myId, 3) == 0;
-    n += snprintf(buf + n, sizeof(buf) - n, "\np=%02X%02X%02X,%d,%d,%d,%d,%02X%02X%02X%02X,%X",
+    n += snprintf(buf + n, sizeof(buf) - n, "\np=%02X%02X%02X,%d,%d,%d,%d,",
                   copy[i].addr[3], copy[i].addr[4], copy[i].addr[5], (int)copy[i].rssi,
-                  copy[i].inRange, isNearest, back,
-                  copy[i].ans[0], copy[i].ans[1], copy[i].ans[2], copy[i].ans[3], copy[i].flags);
+                  copy[i].inRange, isNearest, back);
+    for (int k = 0; k < ANS_BYTES; k++) n += snprintf(buf + n, sizeof(buf) - n, "%02X", copy[i].ans[k]);
+    n += snprintf(buf + n, sizeof(buf) - n, ",%X", copy[i].flags);
   }
   debugChar->setValue((uint8_t *)buf, min(n, 510));
 }
@@ -717,9 +845,11 @@ void setup() {
   FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MA);
 
   prefs.begin("devcfg2", false);
-  String saved = prefs.getString("config", emptyConfig());
-  if (!parseConfig(saved)) parseConfig(emptyConfig());
+  if (prefs.getBool("off", false)) sleepUntilButton();   // 電源オフのまま電源が入り直した → オフを続ける（戻ってこない）
+
   talkOk = prefs.getBool("ok", true);
+  String saved = prefs.getString("config", emptyConfig());
+  if (!parseConfig(saved)) parseConfig(emptyConfig());   // v4（8枠）の登録もそのまま読める
 
   BLEDevice::init(DEVICE_NAME);
   BLEAddress me = BLEDevice::getAddress();
@@ -753,8 +883,9 @@ void setup() {
   scanner->setInterval(160);
   scanner->setWindow(80);
 
-  Serial.printf("start: %s  id=%02X%02X%02X  event=%04X  %s\n", DEVICE_NAME, myId[0], myId[1], myId[2],
-                eventHash, talkOk ? "OK" : "NG");
+  Serial.printf("start: %s  id=%02X%02X%02X  event=%04X  %s  表示=%s  NG機能=%s\n", DEVICE_NAME,
+                myId[0], myId[1], myId[2], eventHash, talkOk ? "OK" : "NG",
+                dispMode == DISP_COUNT ? "①個数" : "②色分け", ngEnabled ? "あり" : "なし");
 }
 
 void loop() {
@@ -762,7 +893,7 @@ void loop() {
   keepScanning();
   checkButton();
 
-  uint8_t peerAns[4] = {0, 0, 0, 0};
+  uint8_t peerAns[ANS_BYTES] = {0};
   bool oneSided;
   uint8_t peerFlags;
   bool mutual = updatePairing(peerAns, oneSided, peerFlags);
@@ -779,10 +910,11 @@ void loop() {
   if (simActive && talkOk) {
     mutual = true;
     oneSided = false;
-    memcpy(peerAns, simAns, 4);
+    memcpy(peerAns, simAns, ANS_BYTES);
     peerWave = true;
   }
-  bool matched = mutual && anyMatch(peerAns);
+  // 光らせるか: 一致があるとき。①で「0個と1個を同じ表示」のときは、互いに最寄りの相手がいれば光らせる
+  bool matched = mutual && (anyMatch(peerAns) || lightWithoutMatch());
   dbgMutual = mutual;
   dbgMatched = matched;
 
