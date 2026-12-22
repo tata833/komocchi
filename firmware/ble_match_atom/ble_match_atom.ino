@@ -59,7 +59,7 @@
 #define LED_NUM     24   // リングのLED数（40個まで。それ以上はデータ形式の拡張が必要）
 #define STATUS_PIN  35
 #define BTN_PIN     41
-#define MAX_MA      400  // USB給電向けの電流制限（24個全灯で最大約1.4A流れるため）
+#define MAX_MA      150  // 電池3個並列＋昇圧モジュール向けの電流制限（以前は400）
 
 const uint16_t COMPANY_ID = 0xFFFF;
 const uint8_t  MAGIC0 = 'H', MAGIC1 = 'X', PROTO = 3;
