@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "brand": "こもっち",
   "event": "プロジェクト制作実習2　中間発表会",
   "eventId": "pj2-chukan-2026",
@@ -13,17 +13,12 @@
   "match": {
     "near": -61,
     "exit": -76,
-    "aura": -85,
     "brightness": 60,
     "group": false
   },
   "display": {
-    "mode": "color",
-    "countColor": 7,
-    "zeroAsOne": true
-  },
-  "features": {
-    "ng": true
+    "mode": "count",
+    "countColor": 7
   },
   "ring": {
     "startAngle": 0,

@@ -36,12 +36,12 @@
     // イベントID: 同じIDのバッジ同士だけ照合する（未設定ならイベント名を使う）
     data.eventId = String(data.eventId || data.event || 'komocchi');
     // 照合の設定: 電波の強さ(dBm, 0に近いほど近い)・明るさ・グループモード
-    data.match = Object.assign({ near: -61, exit: -76, aura: -85, brightness: 60, group: false }, data.match || {});
+    data.match = Object.assign({ near: -61, exit: -76, brightness: 60, group: false }, data.match || {});
     // 表示形式: mode 'count'=①一致した数だけ光る / 'color'=②質問ごとの色で光る
-    //   countColor: ①の色  zeroAsOne: 共通点0個のときも1個と同じ表示にする（①）
-    data.display = Object.assign({ mode: 'color', countColor: 7, zeroAsOne: true }, data.display || {});
-    // 機能の有無: ng=話しかけOK/NG（ボタン長押し）を使うか
-    data.features = Object.assign({ ng: true }, data.features || {});
+    //   countColor: ①の色。①では、共通点が0個のときも1個と同じ光り方をする（ファームが行う）
+    data.display = Object.assign({ mode: 'count', countColor: 7 }, data.display || {});
+    // なくした機能の設定（気配・0個の表示・話しかけOK/NG）が古いデータに残っていたら消す
+    delete data.match.aura; delete data.display.zeroAsOne; delete data.features;
     return data;
   }
 
@@ -97,31 +97,28 @@
     return x.toString(16).padStart(4, '0');
   }
 
-  // 照合の設定を、ファームが受け付ける範囲にそろえる（t=近く,切れる,気配 は dBm の絶対値）
+  // 照合の設定を、ファームが受け付ける範囲にそろえる（t=近く,切れる は dBm の絶対値）
   function matchParams(data) {
     const m = data.match || {};
     const abs = (v, d) => Math.round(Math.abs(+v || d));
     const near = Math.min(100, Math.max(30, abs(m.near, 61)));
     const exit = Math.min(105, Math.max(near + 3, abs(m.exit, 76)));
-    const aura = Math.min(110, Math.max(exit, abs(m.aura, 85)));
     const b = Math.min(255, Math.max(5, Math.round(+m.brightness || 60)));
-    return { near, exit, aura, b, g: m.group ? 1 : 0 };
+    return { near, exit, b, g: m.group ? 1 : 0 };
   }
 
-  // 表示形式・機能の設定を、ファームの値にそろえる
+  // 表示形式の設定を、ファームの値にそろえる
   function displayParams(data, slots) {
-    const d = data.display || {}, f = data.features || {};
+    const d = data.display || {};
     return {
       d: d.mode === 'count' ? 0 : 1,
       k: Math.min(8, Math.max(1, +d.countColor || 7)),
       s: Math.min(NQ, Math.max(1, slots.length)),
-      z: d.zeroAsOne === false ? 0 : 1,
-      n: f.ng === false ? 0 : 1,
     };
   }
 
   // ファームの parseConfig 形式:
-  //   v=4;e=<4桁>;a=<12桁>;c=<12桁>;m=<10桁×12>;t=<近く>,<切れる>,<気配>;b=<明るさ>;g=<0|1>;d=<0|1>;k=<色>;s=<区画数>;z=<0|1>;n=<0|1>
+  //   v=4;e=<4桁>;a=<12桁>;c=<12桁>;m=<10桁×12>;t=<近く>,<切れる>;b=<明るさ>;g=<0|1>;d=<0|1>;k=<色>;s=<区画数>
   function encodeConfig(data, slots, answers) {
     const nib = nibbles(data, slots, answers);
     let a = '', c = '', m = '';
@@ -134,8 +131,8 @@
       m += maskHex(look.leds);
     }
     const p = matchParams(data), dp = displayParams(data, slots);
-    return `v=4;e=${eventHash(data.eventId)};a=${a};c=${c};m=${m};t=${p.near},${p.exit},${p.aura};b=${p.b};g=${p.g}` +
-      `;d=${dp.d};k=${dp.k};s=${dp.s};z=${dp.z};n=${dp.n}`;
+    return `v=4;e=${eventHash(data.eventId)};a=${a};c=${c};m=${m};t=${p.near},${p.exit};b=${p.b};g=${p.g}` +
+      `;d=${dp.d};k=${dp.k};s=${dp.s}`;
   }
 
   // 仮想の相手（sim=<12桁>）

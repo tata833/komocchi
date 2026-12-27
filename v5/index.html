@@ -53,7 +53,7 @@
   .info strong { font-size: 14px; line-height: 1.5; }
   .summary { display: flex; flex-direction: column; gap: 10px; }
   .summary .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .summary .k { font-size: 13px; color: var(--sub); line-height: 1.5; }
+  .summary .k { flex: none; font-size: 13px; color: var(--sub); line-height: 1.5; }
   .summary .v { font-size: 14px; font-weight: 700; line-height: 1.5; text-align: right; }
 
   .input {
@@ -142,7 +142,7 @@ const screens = {
         <span class="tag white">${esc(data.event)}</span>
         ${K.logoSVG('hero-logo', data.brand)}
         <h1 class="s28">すれ違いから、<br>共通点を集めよう。</h1>
-        <p class="lead center">会場の「好き」を教えると、同じ「好き」の人とすれ違ったときにバッジが光ります。</p>
+        <p class="lead center">質問に答えると、近くにいる相手との共通点の数に応じて、バッジが光ります。</p>
       </div>
       ${alert}
       <div class="card info"><strong>質問に答えるだけ。約1分で完了</strong><p class="note">アプリのインストールは不要です</p></div>
@@ -213,13 +213,14 @@ const screens = {
       <div class="hero">
         ${K.badgeSVG(data.ring, K.previewFills(data, slots, state.answers), 'hero-badge')}
         <h1 class="s28">送信完了！</h1>
-        <p class="lead center">あとは会場を歩くだけ。<br>同じ「好き」の人とすれ違うと、バッジが光ります。</p>
+        <p class="lead center">相手が近くにいると、<br>共通点の数に応じてリングが光ります。</p>
       </div>
       <div class="card summary">${rows.map(([k, v]) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
       <div class="card summary">
-        <div class="row"><span class="k">ふわっと光る</span><span class="v">近くに同じ「好き」の人がいます</span></div>
-        <div class="row"><span class="k">${data.display.mode === 'count' ? 'リングが点いた' : '色が点いた'}</span><span class="v">ボタンを短く押して合図。相手も押すとリングが回ります</span></div>
-        ${data.features.ng ? '<div class="row"><span class="k">今は話さない</span><span class="v">ボタンを1秒長押しでNG（もう一度でOK）</span></div>' : ''}
+        <div class="row"><span class="k">待機中</span><span class="v">リングが弱く光ります</span></div>
+        <div class="row"><span class="k">相手が近くにいる</span><span class="v">${data.display.mode === 'count' ? '共通点が多いほど、光る部分が増えます' : '共通点のある質問の色が光ります'}</span></div>
+        <div class="row"><span class="k">電源を切る</span><span class="v">ボタンを5秒以上押す</span></div>
+        <div class="row"><span class="k">電源を入れる</span><span class="v">ボタンを押す</span></div>
       </div>
       <p class="note center">何が共通しているかは、話すまでのお楽しみ。</p>
       <button class="btn" data-act="close">閉じる</button>
