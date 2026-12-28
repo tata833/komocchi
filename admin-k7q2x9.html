@@ -80,6 +80,15 @@
   .slot.on { border: 2px solid var(--primary); background: var(--primary-tint); padding: 8.5px 11.5px; }
   .slot .cnt { margin-left: auto; font-size: 12px; color: var(--sub); white-space: nowrap; }
 
+  /* 集まった回答 */
+  .people { display: flex; flex-direction: column; gap: 8px; }
+  .person { display: flex; align-items: center; gap: 12px; min-height: 62px; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+  .person b { font-size: 17px; }
+  .person .old { display: block; font-size: 12px; font-weight: 700; color: var(--error); }
+  .person .wrote { margin-left: auto; text-align: right; font-size: 12px; line-height: 1.6; color: var(--sub); }
+  .person .btn { margin-left: auto; flex: none; }
+  a.btn { display: block; text-align: center; text-decoration: none; }
+
   .qr { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
   .qrbox { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
   .qrbox .code { background: #fff; padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
@@ -118,6 +127,7 @@
   <nav class="tabs" id="tabs">
     <button data-tab="q">質問</button>
     <button data-tab="led">LED</button>
+    <button data-tab="ans">回答</button>
     <button data-tab="pub">公開</button>
     <button data-tab="qr">QR</button>
     <button data-tab="dbg">バッジ診断</button>
@@ -394,7 +404,7 @@ function tabPublish() {
   return `
     <section class="card">
       <h2>公開</h2>
-      <p>${isDirty() ? `未公開の変更があります。公開すると版が <b>v${live.version}</b> → <b>v${live.version + 1}</b> になり、来場者のスマホに残っている古い回答はリセットされます。` : '公開中の内容と同じです。'}</p>
+      <p>${isDirty() ? `未公開の変更があります。公開すると版が <b>v${live.version}</b> → <b>v${live.version + 1}</b> になり、来場者のスマホに残っている古い回答はリセットされます。「回答」タブに集まった回答も、書き込めなくなります。` : '公開中の内容と同じです。'}</p>
       ${error ? `<div class="alert err">${esc(error)}。このままでは公開できません。</div>` : ''}
       <button class="btn" data-a="publish" ${!isDirty() || error ? 'disabled' : ''}>GitHubに公開</button>
       <p class="status" id="pubStatus"></p>
@@ -431,6 +441,67 @@ function tabPublish() {
       <input type="file" id="file" accept="application/json,.json" hidden>
       <p class="hint">トークンを使わない場合は、保存したファイルをGitHubのリポジトリに手でアップロードしても同じです。</p>
     </section>`;
+}
+
+// ================= 回答タブ =================
+// 回答ページが送った回答を番号順に並べ、1台ずつバッジへ書き込む（公開中の質問で書き込む）
+let writing = false;
+const badgeNameFor = no => `${live.device.label}-${String(no).padStart(2, '0')}`;
+const isOld = it => it.ver !== live.version;
+
+function tabAnswers() {
+  const items = K.listLoad().items.slice().sort((a, b) => a.no - b.no);
+  const left = items.filter(it => !it.badge || it.resent).length;
+  const rows = items.map(it => {
+    const done = it.badge && !it.resent;
+    const note = isOld(it) ? '質問が変わる前の回答' : it.resent ? '送り直しあり' : '';
+    return `<div class="person" data-no="${it.no}">
+      <div><b>${it.no}番</b>${note ? `<span class="old">${note}</span>` : ''}</div>
+      ${done ? `<p class="wrote">書き込み済み<br>${esc(it.badge)}</p>`
+        : `<button class="btn small" data-a="aWrite" data-n="${it.no}" ${writing || isOld(it) || !K.hasBluetooth() ? 'disabled' : ''}>${it.resent ? '書き直す' : '書き込む'}</button>`}
+    </div>`;
+  }).join('');
+  return `
+    ${!K.hasBluetooth() ? '<div class="alert">このブラウザはBluetoothに対応していません（AndroidのChromeで開いてください）</div>' : ''}
+    <section class="card">
+      <h2>${items.length ? `回答${items.length}人、残り${left}人` : '回答はまだありません'}</h2>
+      ${items.length ? `<div class="people">${rows}</div>` : ''}
+      <p class="status" id="aStatus" role="status"></p>
+      <p class="hint" style="margin-top:0">「書き込む」を押すと、バッジを選ぶ画面が開きます。同じ番号のこもっちを選びます（例：1番は ${esc(badgeNameFor(1))}）。書き込みが終わると、リングを白い光が一周します。</p>
+      <button class="btn secondary small" data-a="aReload">一覧を読み込み直す</button>
+    </section>
+    <section class="card">
+      <h2>まだ答えていない人</h2>
+      <a class="btn small" href="./?new" target="_blank" rel="noopener">この端末で回答してもらう</a>
+      <p class="hint" style="margin-top:0">新しい番号で、回答ページが開きます。</p>
+    </section>
+    <section class="card">
+      <h2>閉会後</h2>
+      <button class="btn secondary small" data-a="aClear" ${items.length && !writing ? '' : 'disabled'}>集めた回答をすべて消す</button>
+      <p class="hint" style="margin-top:0">番号は1からに戻ります。バッジの登録は「バッジ診断」タブで1台ずつ消します。</p>
+    </section>`;
+}
+function aStatus(text, cls = '') { const el = $('aStatus'); if (el) { el.textContent = text; el.className = 'status ' + cls; } }
+function refreshAnswers() { if (tab === 'ans' && !writing) render(); }
+
+async function writeAnswer(no) {
+  const it = K.listFind(no);
+  if (!it) return refreshAnswers();
+  const { slots, error } = K.buildSlots(live);
+  if (error) return aStatus(error, 'err');
+  if (badge) badge.disconnect();           // 診断タブでつないだままのバッジがあれば切る
+  writing = true; render(); aStatus(`${badgeNameFor(no)} を選んでください…`);
+  let target = null, text, cls = 'ok';
+  try {
+    target = await K.connectBadge(live);
+    aStatus('書き込み中…');
+    const res = await target.send(K.encodeConfig(live, slots, it.answers));
+    if (res !== 'OK') throw new Error('badge:' + res);
+    K.listWritten(target.name, no);
+    text = `✓ ${no}番の回答を ${target.name} に書き込みました` + (target.name === badgeNameFor(no) ? '' : `（同じ番号のこもっちは ${badgeNameFor(no)} です）`);
+  } catch (err) { console.error(err); text = K.bleError(err); cls = 'err'; }
+  finally { target && target.disconnect(); writing = false; }
+  if (tab === 'ans') { render(); aStatus(text, cls); } else toast(text);
 }
 
 // ================= QRタブ =================
@@ -592,15 +663,16 @@ async function badgeCmd(text, okMsg) {
   try {
     const res = await badge.send(text);
     if (res === 'ERR') dStatus('バッジが受け取れませんでした', 'err');
-    else dStatus(okMsg, 'ok');
+    else { dStatus(okMsg, 'ok'); return true; }
   } catch (e) { dStatus(K.bleError(e), 'err'); }
+  return false;
 }
 
 // ================= 描画・操作 =================
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab === 'dbg') { testAnswers = testAnswers || {}; }
-  main.innerHTML = { q: tabQuestions, led: tabLed, pub: tabPublish, qr: tabQR, dbg: tabDebug }[tab]();
+  main.innerHTML = { q: tabQuestions, led: tabLed, pub: tabPublish, ans: tabAnswers, qr: tabQR, dbg: tabDebug }[tab]();
   if (tab === 'qr') drawQRs();
   $('dirty').hidden = !isDirty();
 }
@@ -647,6 +719,7 @@ main.addEventListener('change', e => { if (e.target.dataset.f === 'type' || e.ta
 
 $('toast').addEventListener('click', e => {
   if (!e.target.closest('[data-a="undo"]') || !undo) return;
+  if (undo.list) { K.listSave(undo.list); undo = null; render(); return toast('元に戻しました'); }
   draft = undo.data; orderChanged = undo.orderChanged; undo = null;
   touch(true); toast('元に戻しました');
 });
@@ -749,6 +822,12 @@ main.addEventListener('click', async e => {
       draft = clone(live); orderChanged = false; touch(true);
       return toast('公開中の内容に戻しました', true);
 
+    case 'aWrite': return writeAnswer(+b.dataset.n);
+    case 'aReload': render(); return aStatus('読み込み直しました');
+    case 'aClear':
+      undo = { list: K.listLoad() }; K.listSave({ items: [] }); render();
+      return toast('集めた回答をすべて消しました', true);
+
     case 'qrSave': {
       const box = $(b.dataset.t);
       const src = (box.querySelector('canvas') && box.querySelector('canvas').toDataURL('image/png')) || (box.querySelector('img') || {}).src;
@@ -770,13 +849,14 @@ main.addEventListener('click', async e => {
       return;
     case 'dDisconnect': badge && badge.disconnect(); return;
     case 'dTest': return badgeCmd('test', 'LEDテスト中');
-    case 'dClear': return badgeCmd('clear', '登録を消しました');
+    case 'dClear': { const name = badge.name; if (await badgeCmd('clear', '登録を消しました')) K.listWritten(name, 0); return; }
     case 'dSend': {
       testAnswers = readForm('test');
       const { slots, error } = K.buildSlots(draft);
       if (error) return dStatus(error, 'err');
+      const name = badge.name;
       const res = await badge.send(K.encodeConfig(draft, slots, testAnswers)).catch(err => (dStatus(K.bleError(err), 'err'), null));
-      if (res === 'OK') dStatus('✓ 登録しました（リングが一周→登録内容を表示）', 'ok');
+      if (res === 'OK') { K.listWritten(name, 0); dStatus('✓ 登録しました（リングが一周→登録内容を表示）', 'ok'); }
       else if (res) dStatus('登録に失敗しました。もう一度送ってください', 'err');
       return;
     }
@@ -847,6 +927,9 @@ async function init() {
   render();
   if (saved && saved.data && saved.base !== live.version) toast('公開中の質問が更新されていたため、この端末の下書きは破棄しました');
 }
+// 回答ページ（別のタブ）で回答が送られたら、一覧を新しくする
+window.addEventListener('storage', refreshAnswers);
+window.addEventListener('pageshow', e => { if (e.persisted) refreshAnswers(); });
 window.addEventListener('beforeunload', () => { badge && badge.disconnect(); });
 init();
 </script>

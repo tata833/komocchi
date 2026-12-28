@@ -47,13 +47,12 @@
 
   .hero { flex: 1 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
   .hero-logo { width: 190px; height: 152px; }
-  .hero-badge { width: 176px; height: 176px; overflow: visible; }
 
   .info { display: flex; flex-direction: column; gap: 4px; }
   .info strong { font-size: 14px; line-height: 1.5; }
   .summary { display: flex; flex-direction: column; gap: 10px; }
   .summary .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .summary .k { flex: none; font-size: 13px; color: var(--sub); line-height: 1.5; }
+  .summary .k { font-size: 13px; color: var(--sub); line-height: 1.5; }
   .summary .v { font-size: 14px; font-weight: 700; line-height: 1.5; text-align: right; }
 
   .input {
@@ -82,24 +81,11 @@
   .option.on .radio { border: 0; background: var(--primary); }
   .option.on .radio::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fff; }
 
-  .visual { flex: 1 0 0; display: flex; align-items: center; justify-content: center; min-height: 240px; }
-  .bt { width: 260px; height: 260px; max-width: 100%; position: relative; }
-  .bt .rings { position: absolute; inset: 0; }
-  .bt .ring { transform-origin: 130px 130px; }
-  .bt .dev { position: absolute; left: 60px; top: 60px; width: 140px; height: 140px; }
-  .busy .bt .ring { animation: pulse 1.6s ease-out infinite; }
-  .busy .bt .ring.r2 { animation-delay: .5s; }
-  @keyframes pulse { 0% { transform: scale(.85); opacity: 1; } 100% { transform: scale(1.06); opacity: .25; } }
-
-  .steps { display: flex; flex-direction: column; gap: 12px; }
-  .step { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.5; }
-  .step .n {
-    flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--primary-soft); color: var(--primary-text);
-    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px;
-  }
+  .number { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--primary-tint); border: 2px solid var(--primary); border-radius: 24px; padding: 18px 48px; }
+  .number .label { color: var(--text); }
+  .number .no { font-weight: 700; font-size: 72px; line-height: 1.15; }
   .status { font-size: 13px; line-height: 1.5; text-align: center; color: var(--sub); min-height: 20px; }
   .status.err { color: var(--error); font-weight: 700; }
-  @media (prefers-reduced-motion: reduce) { .busy .bt .ring { animation: none; } }
 </style>
 </head>
 <body>
@@ -112,7 +98,7 @@ const STORE = 'komocchi5.v1';
 const esc = K.esc;
 
 let data = null, slots = [], configError = '';
-let state = { nick: '', answers: {}, ver: 0 };
+let state = { answers: {}, ver: 0, no: 0 };   // no: 受け取った番号（まだ送っていなければ 0）
 let screen = 'welcome';
 
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s) state = s; } catch (e) {} }
@@ -134,9 +120,7 @@ const isAnswered = q => { const a = state.answers[q.id]; return Array.isArray(a)
 // ---------- 画面 ----------
 const screens = {
   welcome() {
-    let alert = '';
-    if (configError) alert = `<div class="alert err">設定エラー: ${esc(configError)}</div>`;
-    else if (!K.hasBluetooth()) alert = `<div class="alert">このブラウザはBluetoothに対応していません。AndroidはGoogle Chrome、iPhoneは「Bluefy」アプリで開いてください。</div>`;
+    const alert = configError ? `<div class="alert err">設定エラー: ${esc(configError)}</div>` : '';
     return `${header()}
       <div class="hero">
         <span class="tag white">${esc(data.event)}</span>
@@ -146,10 +130,7 @@ const screens = {
       </div>
       ${alert}
       <div class="card info"><strong>質問に答えるだけ。約1分で完了</strong><p class="note">アプリのインストールは不要です</p></div>
-      <p class="status" id="status" style="min-height:0"></p>
-      <button class="btn" data-act="start" ${configError ? 'disabled' : ''}>はじめる</button>
-      <button class="link" data-act="restore" ${configError ? 'disabled' : ''}>登録済みのバッジから回答を読み込む</button>
-      <p class="fine">Google Chrome（Web Bluetooth対応）で開いてください</p>`;
+      <button class="btn" data-act="start" ${configError ? 'disabled' : ''}>はじめる</button>`;
   },
 
   q(idx) {
@@ -181,41 +162,29 @@ const screens = {
       <button class="link" data-act="skip">スキップ</button>`;
   },
 
-  connect() {
+  confirm() {
+    const rows = data.questions.map(q => {
+      const a = state.answers[q.id];
+      const text = !isAnswered(q) ? '答えない' : (Array.isArray(a) ? a : [a]).map(i => q.choices[i].label).join('・');
+      return `<div class="row"><span class="k">${esc(q.title.join(''))}</span><span class="v">${esc(text)}</span></div>`;
+    });
     return `${header()}
-      <h1 class="s24">バッジに送信しましょう</h1>
-      <p class="lead">バッジの電源を入れて、スマホの近くに置いてください。</p>
-      <div class="visual"><div class="bt">
-        <svg class="rings" viewBox="0 0 260 260" aria-hidden="true">
-          <circle class="ring r1" cx="130" cy="130" r="128" fill="none" stroke="#ecd9c8" stroke-width="2"/>
-          <circle class="ring r2" cx="130" cy="130" r="101" fill="none" stroke="#f5b48c" stroke-width="2"/>
-        </svg>
-        ${K.badgeSVG(data.ring, null, 'dev')}
-      </div></div>
-      <div class="card steps">
-        <div class="step"><span class="n">1</span>バッジの電源を入れる</div>
-        <div class="step"><span class="n">2</span>下のボタンを押す</div>
-        <div class="step"><span class="n">3</span>表示されたダイアログで「${esc(data.device.label)}」を選ぶ</div>
-      </div>
+      <h1 class="s24">回答を送りましょう</h1>
+      <div class="card summary">${rows.join('')}</div>
+      <p class="note center">氏名の入力は必要ありません</p>
+      <div class="spacer"></div>
       <p class="status" id="status"></p>
-      <button class="btn" data-act="send" ${K.hasBluetooth() ? '' : 'disabled'}>バッジとペアリング</button>
+      <button class="btn" data-act="send">回答を送る</button>
       <button class="link" data-act="back">回答を見直す</button>`;
   },
 
   done() {
-    const multi = data.questions.find(q => q.type === 'multi' && q.summary);
-    const answered = data.questions.filter(isAnswered).length;
-    const total = data.questions.length;
-    const rows = [];
-    if (multi) rows.push([multi.summary.label, `${(state.answers[multi.id] || []).length}${multi.summary.unit || ''}`]);
-    rows.push(['回答', answered === total ? `${total}問すべて完了` : `${answered} / ${total}問`]);
     return `${header()}
       <div class="hero">
-        ${K.badgeSVG(data.ring, K.previewFills(data, slots, state.answers), 'hero-badge')}
-        <h1 class="s28">送信完了！</h1>
-        <p class="lead center">相手が近くにいると、<br>共通点の数に応じてリングが光ります。</p>
+        <h1 class="s28">送信しました</h1>
+        <div class="number"><span class="label">あなたの番号</span><span class="no">${state.no}</span></div>
+        <p class="lead center">受付で、この番号を<br>伝えてください。</p>
       </div>
-      <div class="card summary">${rows.map(([k, v]) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
       <div class="card summary">
         <div class="row"><span class="k">待機中</span><span class="v">リングが弱く光ります</span></div>
         <div class="row"><span class="k">相手が近くにいる</span><span class="v">${data.display.mode === 'count' ? '共通点が多いほど、光る部分が増えます' : '共通点のある質問の色が光ります'}</span></div>
@@ -223,19 +192,17 @@ const screens = {
         <div class="row"><span class="k">電源を入れる</span><span class="v">ボタンを押す</span></div>
       </div>
       <p class="note center">何が共通しているかは、話すまでのお楽しみ。</p>
-      <button class="btn" data-act="close">閉じる</button>
       <button class="btn secondary" data-act="redo">回答をやり直す</button>`;
   },
 };
 
 function render() {
-  app.classList.remove('busy');
   const m = /^q(\d+)$/.exec(screen);
   app.innerHTML = m ? screens.q(+m[1]) : screens[screen]();
 }
 
 // ---------- 操作 ----------
-app.addEventListener('click', async e => {
+app.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t || t.disabled) return;
   const act = t.dataset.act;
@@ -254,37 +221,15 @@ app.addEventListener('click', async e => {
   }
   else if (act === 'next' || act === 'skip') {
     if (act === 'skip') { delete state.answers[q.id]; save(); }
-    go(idx + 1 < data.questions.length ? 'q' + (idx + 1) : 'connect');
+    go(idx + 1 < data.questions.length ? 'q' + (idx + 1) : 'confirm');
   }
   else if (act === 'back') go('q0');
   else if (act === 'send') {
-    t.disabled = true; app.classList.add('busy'); setStatus('バッジを探しています…');
-    let badge = null;
     try {
-      badge = await K.connectBadge(data);
-      setStatus('送信中…');
-      const res = await badge.send(K.encodeConfig(data, slots, state.answers));
-      if (res !== 'OK') throw new Error('badge:' + res);
-      badge.disconnect();
-      go('done');
-    } catch (err) {
-      console.error(err); badge && badge.disconnect();
-      app.classList.remove('busy'); t.disabled = false; setStatus(K.bleError(err), true);
-    }
+      state.no = K.listSend(data.version, state.answers, state.no);
+      save(); go('done');
+    } catch (err) { console.error(err); setStatus('回答を送れませんでした。もう一度お試しください。', true); }
   }
-  else if (act === 'restore') {
-    if (!K.hasBluetooth()) { setStatus('このブラウザはBluetoothに対応していません', true); return; }
-    setStatus('バッジを選んでください…');
-    let badge = null;
-    try {
-      badge = await K.connectBadge(data);
-      const answers = K.decodeAnswers(data, slots, await badge.readAnswers());
-      badge.disconnect();
-      if (!answers) throw new Error('badge:read');
-      state.answers = answers; save(); go('q0');
-    } catch (err) { console.error(err); badge && badge.disconnect(); setStatus(K.bleError(err), true); }
-  }
-  else if (act === 'close') go('welcome');
   else if (act === 'redo') go('q0');
 });
 
@@ -298,7 +243,17 @@ async function init() {
     app.innerHTML = `<div class="alert err">質問データを読み込めませんでした。通信できる場所で一度ページを開いてください。</div>`;
     return;
   }
+  // ?new … 運営ページの「この端末で回答してもらう」から開いたとき。前の人の回答と番号を引き継がない
+  if (new URLSearchParams(location.search).has('new')) {
+    state = { answers: {}, ver: data.version, no: 0 }; save();
+    history.replaceState(null, '', location.pathname);
+  }
+  // 集めた回答が消されたら、番号も最初からにする
+  const mine = state.no ? K.listFind(state.no) : null;
+  if (state.no && !mine) { state.no = 0; state.answers = {}; save(); }
   if (state.ver !== data.version) { state.answers = {}; state.ver = data.version; save(); }
+  // 送ったあとに開き直したら、番号をもう一度表示する（質問が変わっていたら答え直してもらう）
+  if (mine && mine.ver === data.version) screen = 'done';
   const built = K.buildSlots(data);
   slots = built.slots; configError = built.error;
   document.title = data.brand;
