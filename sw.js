@@ -1,7 +1,7 @@
 // オフライン対応: 一度開けば、圏外の会場でも同じ端末でページが開ける
 // サイトを更新したら CACHE の番号を上げ、index.html と admin の komocchi.js?v=・theme.css?v= も同じ番号にする
 // （GitHub Pages のファイルは端末に最大10分残るので、新しいページが古い部品を読まないようにするため）
-const CACHE = 'komocchi-v8';
+const CACHE = 'komocchi-v9';
 const CORE = ['./', 'index.html', 'komocchi.js', 'theme.css', 'questions.json', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {

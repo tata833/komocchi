@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=8">
+<link rel="stylesheet" href="theme.css?v=9">
 <style>
   /* 画面: Figmaの 390×844 フレーム（上56 / 左右24 / 下40、要素間20） */
   .screen {
@@ -81,9 +81,10 @@
   .option.on .radio { border: 0; background: var(--primary); }
   .option.on .radio::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fff; }
 
-  .number { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--primary-tint); border: 2px solid var(--primary); border-radius: 24px; padding: 18px 48px; }
+  .number { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--primary-tint); border: 2px solid var(--primary); border-radius: 24px; padding: 18px 36px; max-width: 100%; text-align: center; }
   .number .label { color: var(--text); }
-  .number .no { font-weight: 700; font-size: 72px; line-height: 1.15; }
+  .number .no { font-weight: 700; font-size: 34px; line-height: 1.3; letter-spacing: .04em; overflow-wrap: anywhere; }
+  .idbox { display: flex; flex-direction: column; gap: 6px; }
   .status { font-size: 13px; line-height: 1.5; text-align: center; color: var(--sub); min-height: 20px; }
   .status.err { color: var(--error); font-weight: 700; }
 </style>
@@ -91,14 +92,14 @@
 <body>
 <main id="app" class="screen" aria-live="polite"></main>
 
-<script src="komocchi.js?v=8"></script>
+<script src="komocchi.js?v=9"></script>
 <script>
 const app = document.getElementById('app');
 const STORE = 'komocchi5.v1';
 const esc = K.esc;
 
 let data = null, slots = [], configError = '';
-let state = { answers: {}, ver: 0, no: 0 };   // no: 受け取った番号（まだ送っていなければ 0）
+let state = { answers: {}, ver: 0, id: '', sent: false };   // id: 予約番号（入力の途中も含む）
 let screen = 'welcome';
 
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s) state = s; } catch (e) {} }
@@ -171,7 +172,9 @@ const screens = {
     return `${header()}
       <h1 class="s24">回答を送りましょう</h1>
       <div class="card summary">${rows.join('')}</div>
-      <p class="note center">氏名の入力は必要ありません</p>
+      <label class="idbox"><span class="label">予約番号</span>
+        <input class="input" id="rid" autocomplete="off" autocapitalize="characters" maxlength="24" value="${esc(state.id || '')}">
+        <span class="note">申し込んだときに届いた番号です。氏名の入力は必要ありません。</span></label>
       <div class="spacer"></div>
       <p class="status" id="status"></p>
       <button class="btn" data-act="send">回答を送る</button>
@@ -182,8 +185,8 @@ const screens = {
     return `${header()}
       <div class="hero">
         <h1 class="s28">送信しました</h1>
-        <div class="number"><span class="label">あなたの番号</span><span class="no">${state.no}</span></div>
-        <p class="lead center">受付で、この番号を<br>伝えてください。</p>
+        <div class="number"><span class="label">予約番号</span><span class="no">${esc(state.id)}</span></div>
+        <p class="lead center">受付で、お名前か予約番号を<br>伝えてください。</p>
       </div>
       <div class="card summary">
         <div class="row"><span class="k">待機中</span><span class="v">リングが弱く光ります</span></div>
@@ -225,13 +228,17 @@ app.addEventListener('click', e => {
   }
   else if (act === 'back') go('q0');
   else if (act === 'send') {
+    const box = document.getElementById('rid'), id = K.cleanId(box.value);
+    if (!id) { setStatus(box.value.trim() ? '予約番号は、英字と数字で入力してください。' : '予約番号を入力してください。', true); box.focus(); return; }
     try {
-      state.no = K.listSend(data.version, state.answers, state.no);
-      save(); go('done');
+      K.listSend(data.version, state.answers, id);
+      state.id = id; state.sent = true; save(); go('done');
     } catch (err) { console.error(err); setStatus('回答を送れませんでした。もう一度お試しください。', true); }
   }
   else if (act === 'redo') go('q0');
 });
+
+app.addEventListener('input', e => { if (e.target.id === 'rid') { state.id = e.target.value; save(); } });
 
 // ---------- 起動 ----------
 async function init() {
@@ -243,17 +250,17 @@ async function init() {
     app.innerHTML = `<div class="alert err">質問データを読み込めませんでした。通信できる場所で一度ページを開いてください。</div>`;
     return;
   }
-  // ?new … 運営ページの「この端末で回答してもらう」から開いたとき。前の人の回答と番号を引き継がない
+  // ?new … 運営ページの「この端末で回答してもらう」から開いたとき。前の人の回答と予約番号を引き継がない
   if (new URLSearchParams(location.search).has('new')) {
-    state = { answers: {}, ver: data.version, no: 0 }; save();
+    state = { answers: {}, ver: data.version, id: '', sent: false }; save();
     history.replaceState(null, '', location.pathname);
   }
-  // 集めた回答が消されたら、番号も最初からにする
-  const mine = state.no ? K.listFind(state.no) : null;
-  if (state.no && !mine) { state.no = 0; state.answers = {}; save(); }
+  // 集めた回答が消されたら、最初からにする
+  const mine = state.sent ? K.listFind(K.cleanId(state.id)) : null;
+  if (state.sent && !mine) { state = { answers: {}, ver: data.version, id: '', sent: false }; save(); }
   if (state.ver !== data.version) { state.answers = {}; state.ver = data.version; save(); }
-  // 送ったあとに開き直したら、番号をもう一度表示する（質問が変わっていたら答え直してもらう）
-  if (mine && mine.ver === data.version) screen = 'done';
+  // 送ったあとに開き直したら、予約番号をもう一度表示する（質問が変わっていたら答え直してもらう）
+  if (mine && mine.ver === data.version) { state.id = mine.id; screen = 'done'; }
   const built = K.buildSlots(data);
   slots = built.slots; configError = built.error;
   document.title = data.brand;

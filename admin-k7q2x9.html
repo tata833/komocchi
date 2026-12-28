@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=8">
+<link rel="stylesheet" href="theme.css?v=9">
 <style>
   body { padding-bottom: 48px; }
   .top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
@@ -136,7 +136,7 @@
 <main id="main"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="komocchi.js?v=8"></script>
+<script src="komocchi.js?v=9"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // =====================================================================
@@ -444,21 +444,20 @@ function tabPublish() {
 }
 
 // ================= 回答タブ =================
-// 回答ページが送った回答を番号順に並べ、1台ずつバッジへ書き込む（公開中の質問で書き込む）
+// 回答ページが送った回答を予約番号の順に並べ、1台ずつバッジへ書き込む（公開中の質問で書き込む）
 let writing = false;
-const badgeNameFor = no => `${live.device.label}-${String(no).padStart(2, '0')}`;
 const isOld = it => it.ver !== live.version;
 
 function tabAnswers() {
-  const items = K.listLoad().items.slice().sort((a, b) => a.no - b.no);
+  const items = K.listLoad().items.slice().sort((a, b) => a.id.localeCompare(b.id, 'ja', { numeric: true }));
   const left = items.filter(it => !it.badge || it.resent).length;
   const rows = items.map(it => {
     const done = it.badge && !it.resent;
     const note = isOld(it) ? '質問が変わる前の回答' : it.resent ? '送り直しあり' : '';
-    return `<div class="person" data-no="${it.no}">
-      <div><b>${it.no}番</b>${note ? `<span class="old">${note}</span>` : ''}</div>
+    return `<div class="person" data-id="${esc(it.id)}">
+      <div><b>${esc(it.id)}</b>${note ? `<span class="old">${note}</span>` : ''}</div>
       ${done ? `<p class="wrote">書き込み済み<br>${esc(it.badge)}</p>`
-        : `<button class="btn small" data-a="aWrite" data-n="${it.no}" ${writing || isOld(it) || !K.hasBluetooth() ? 'disabled' : ''}>${it.resent ? '書き直す' : '書き込む'}</button>`}
+        : `<button class="btn small" data-a="aWrite" data-n="${esc(it.id)}" ${writing || isOld(it) || !K.hasBluetooth() ? 'disabled' : ''}>${it.resent ? '書き直す' : '書き込む'}</button>`}
     </div>`;
   }).join('');
   return `
@@ -467,38 +466,38 @@ function tabAnswers() {
       <h2>${items.length ? `回答${items.length}人、残り${left}人` : '回答はまだありません'}</h2>
       ${items.length ? `<div class="people">${rows}</div>` : ''}
       <p class="status" id="aStatus" role="status"></p>
-      <p class="hint" style="margin-top:0">「書き込む」を押すと、バッジを選ぶ画面が開きます。同じ番号のこもっちを選びます（例：1番は ${esc(badgeNameFor(1))}）。書き込みが終わると、リングを白い光が一周します。</p>
+      <p class="hint" style="margin-top:0">「書き込む」を押すと、バッジを選ぶ画面が開きます。まだ書き込んでいないこもっちを選びます。書き込みが終わると、リングを白い光が一周し、どの予約番号をどのこもっちに入れたかが一覧に残ります。</p>
       <button class="btn secondary small" data-a="aReload">一覧を読み込み直す</button>
     </section>
     <section class="card">
       <h2>まだ答えていない人</h2>
       <a class="btn small" href="./?new" target="_blank" rel="noopener">この端末で回答してもらう</a>
-      <p class="hint" style="margin-top:0">新しい番号で、回答ページが開きます。</p>
+      <p class="hint" style="margin-top:0">前の人の回答を引き継がずに、回答ページが開きます。</p>
     </section>
     <section class="card">
       <h2>閉会後</h2>
       <button class="btn secondary small" data-a="aClear" ${items.length && !writing ? '' : 'disabled'}>集めた回答をすべて消す</button>
-      <p class="hint" style="margin-top:0">番号は1からに戻ります。バッジの登録は「バッジ診断」タブで1台ずつ消します。</p>
+      <p class="hint" style="margin-top:0">バッジの登録は消えません。「バッジ診断」タブで1台ずつ消します。</p>
     </section>`;
 }
 function aStatus(text, cls = '') { const el = $('aStatus'); if (el) { el.textContent = text; el.className = 'status ' + cls; } }
 function refreshAnswers() { if (tab === 'ans' && !writing) render(); }
 
-async function writeAnswer(no) {
-  const it = K.listFind(no);
+async function writeAnswer(id) {
+  const it = K.listFind(id);
   if (!it) return refreshAnswers();
   const { slots, error } = K.buildSlots(live);
   if (error) return aStatus(error, 'err');
   if (badge) badge.disconnect();           // 診断タブでつないだままのバッジがあれば切る
-  writing = true; render(); aStatus(`${badgeNameFor(no)} を選んでください…`);
+  writing = true; render(); aStatus('まだ書き込んでいないこもっちを選んでください…');
   let target = null, text, cls = 'ok';
   try {
     target = await K.connectBadge(live);
     aStatus('書き込み中…');
     const res = await target.send(K.encodeConfig(live, slots, it.answers));
     if (res !== 'OK') throw new Error('badge:' + res);
-    K.listWritten(target.name, no);
-    text = `✓ ${no}番の回答を ${target.name} に書き込みました` + (target.name === badgeNameFor(no) ? '' : `（同じ番号のこもっちは ${badgeNameFor(no)} です）`);
+    const before = K.listWritten(target.name, id);
+    text = `✓ ${id} の回答を ${target.name} に書き込みました` + (before ? `。前に入っていた ${before} は、別のこもっちに書き込んでください` : '');
   } catch (err) { console.error(err); text = K.bleError(err); cls = 'err'; }
   finally { target && target.disconnect(); writing = false; }
   if (tab === 'ans') { render(); aStatus(text, cls); } else toast(text);
@@ -822,7 +821,7 @@ main.addEventListener('click', async e => {
       draft = clone(live); orderChanged = false; touch(true);
       return toast('公開中の内容に戻しました', true);
 
-    case 'aWrite': return writeAnswer(+b.dataset.n);
+    case 'aWrite': return writeAnswer(b.dataset.n);
     case 'aReload': render(); return aStatus('読み込み直しました');
     case 'aClear':
       undo = { list: K.listLoad() }; K.listSave({ items: [] }); render();
@@ -849,14 +848,14 @@ main.addEventListener('click', async e => {
       return;
     case 'dDisconnect': badge && badge.disconnect(); return;
     case 'dTest': return badgeCmd('test', 'LEDテスト中');
-    case 'dClear': { const name = badge.name; if (await badgeCmd('clear', '登録を消しました')) K.listWritten(name, 0); return; }
+    case 'dClear': { const name = badge.name; if (await badgeCmd('clear', '登録を消しました')) K.listWritten(name, ''); return; }
     case 'dSend': {
       testAnswers = readForm('test');
       const { slots, error } = K.buildSlots(draft);
       if (error) return dStatus(error, 'err');
       const name = badge.name;
       const res = await badge.send(K.encodeConfig(draft, slots, testAnswers)).catch(err => (dStatus(K.bleError(err), 'err'), null));
-      if (res === 'OK') { K.listWritten(name, 0); dStatus('✓ 登録しました（リングが一周→登録内容を表示）', 'ok'); }
+      if (res === 'OK') { K.listWritten(name, ''); dStatus('✓ 登録しました（リングが一周→登録内容を表示）', 'ok'); }
       else if (res) dStatus('登録に失敗しました。もう一度送ってください', 'err');
       return;
     }

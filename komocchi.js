@@ -290,11 +290,14 @@
 
   // ---------- 集まった回答 ----------
   // 回答ページが保存し、運営ページの「回答」タブが読む（同じ端末・同じブラウザの中で受け渡す）
-  //   { items: [{ no, ver, answers, sent, badge, resent }] }
-  //   no=番号 / ver=答えたときの質問の版 / badge=書き込んだバッジの名前（未書き込みは ''） / resent=書き込んだあとに送り直した
+  //   { items: [{ id, ver, answers, sent, badge, resent }] }
+  //   id=予約番号 / ver=答えたときの質問の版 / badge=書き込んだバッジの名前（未書き込みは ''） / resent=書き込んだあとに送り直した
   const LIST = 'komocchi5.list';
   function listLoad() {
-    try { const l = JSON.parse(localStorage.getItem(LIST)); if (l && Array.isArray(l.items)) return l; } catch (e) {}
+    try {
+      const l = JSON.parse(localStorage.getItem(LIST));
+      if (l && Array.isArray(l.items)) return { items: l.items.filter(it => typeof it.id === 'string') };
+    } catch (e) {}
     return { items: [] };
   }
   function listSave(list) {
@@ -302,28 +305,32 @@
     localStorage.setItem(LIST, text);
     if (localStorage.getItem(LIST) !== text) throw new Error('save');
   }
-  const listFind = no => listLoad().items.find(it => it.no === no) || null;
-  // 回答を送る。番号があれば同じ番号の回答を新しくし、なければ次の番号を付ける。番号を返す
-  function listSend(ver, answers, no) {
+  const listFind = id => listLoad().items.find(it => it.id === id) || null;
+  // 予約番号をそろえる（全角→半角、空白を取る、英字は大文字）。使えない文字があれば '' を返す
+  function cleanId(text) {
+    const id = String(text || '').normalize('NFKC').replace(/\s/g, '').replace(/[‐‑–—−ー]/g, '-').toUpperCase();
+    return /^[A-Z0-9-]{1,20}$/.test(id) ? id : '';
+  }
+  // 回答を送る。同じ予約番号の回答があれば、新しい回答に置き換える
+  function listSend(ver, answers, id) {
     const list = listLoad();
-    let it = list.items.find(x => x.no === no);
+    let it = list.items.find(x => x.id === id);
     if (it) it.resent = !!it.badge;
-    else {
-      it = { no: list.items.reduce((m, x) => Math.max(m, x.no), 0) + 1, badge: '', resent: false };
-      list.items.push(it);
-    }
+    else { it = { id, badge: '', resent: false }; list.items.push(it); }
     Object.assign(it, { ver, answers: JSON.parse(JSON.stringify(answers)), sent: Date.now() });
     listSave(list);
-    return it.no;
   }
-  // バッジの中身が変わったときに呼ぶ。no=書き込んだ番号（消した・別の内容を入れたときは 0）
-  function listWritten(badgeName, no) {
+  // バッジの中身が変わったときに呼ぶ。id=書き込んだ予約番号（消した・別の内容を入れたときは ''）
+  // そのバッジに前に入っていた予約番号があれば返す
+  function listWritten(badgeName, id) {
     const list = listLoad();
+    let before = '';
     list.items.forEach(it => {
-      if (it.no === no) { it.badge = badgeName; it.resent = false; }
-      else if (it.badge === badgeName) { it.badge = ''; it.resent = false; }
+      if (it.id === id) { it.badge = badgeName; it.resent = false; }
+      else if (it.badge === badgeName) { before = it.id; it.badge = ''; it.resent = false; }
     });
     listSave(list);
+    return before;
   }
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -331,6 +338,6 @@
   window.K = {
     NQ, LED_NUM, PALETTE, normalize, buildSlots, slotLook, encodeConfig, eventHash, matchParams, displayParams, encodeSim, decodeAnswers,
     previewFills, countFills, autoAssign, ledXY, logoSVG, badgeSVG, hasBluetooth, connectBadge, bleError,
-    listLoad, listSave, listFind, listSend, listWritten, esc,
+    listLoad, listSave, listFind, cleanId, listSend, listWritten, esc,
   };
 })();
