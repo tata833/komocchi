@@ -243,21 +243,32 @@
   const hasBluetooth = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
   const enc = new TextEncoder(), dec = new TextDecoder();
 
+  const byeHandlers = new WeakMap();
+  const unitName = (data, no) => `${data.device.label}-${String(no).padStart(2, '0')}`;
+
   async function connectBadge(data, onDisconnect) {
     const filters = (data.device.prefixes || []).map(p => ({ namePrefix: p }));
     filters.push({ services: [SERVICE_UUID] });
     const device = await navigator.bluetooth.requestDevice({ filters, optionalServices: [SERVICE_UUID] });
-    if (onDisconnect) device.addEventListener('gattserverdisconnected', onDisconnect);
+    // 同じバッジにつなぎ直すと、前と同じ device が返る。前の切断の処理を外してから付ける（重なって動かないように）
+    if (byeHandlers.has(device)) device.removeEventListener('gattserverdisconnected', byeHandlers.get(device));
+    byeHandlers.delete(device);
+    if (onDisconnect) { byeHandlers.set(device, onDisconnect); device.addEventListener('gattserverdisconnected', onDisconnect); }
     const server = await device.gatt.connect();
     const svc = await server.getPrimaryService(SERVICE_UUID);
     const cfg = await svc.getCharacteristic(CONFIG_UUID);
     const sts = await svc.getCharacteristic(STATUS_UUID);
     let dbg = null;
     try { dbg = await svc.getCharacteristic(DEBUG_UUID); } catch (e) {}
+    // 本体の番号は、バッジの中の値を読む（端末が古い名前を覚えていることがあるため、画面に出る名前だけに頼らない）
+    //   no: 1〜99 / 0=まだ番号がない / null=番号の設定に対応していない前のプログラム
+    let no = null;
+    try { const m = /;no=(\d\d)/.exec(dec.decode(await cfg.readValue())); if (m) no = +m[1]; } catch (e) {}
     await sts.startNotifications();
     const badge = {
       device, cfg, sts, dbg,
-      name: device.name || '',
+      no,
+      name: no ? unitName(data, no) : no === 0 ? data.device.label : device.name || '',
       // "!"〜"#" で分割送信し、バッジの返事（OK/ERR/SIM…）を待つ
       async send(text, timeout = 6000) {
         const reply = new Promise((resolve, reject) => {
@@ -283,6 +294,7 @@
 
   function bleError(e) {
     if (e && e.name === 'NotFoundError') return 'バッジが選ばれませんでした。もう一度ボタンを押してください。';
+    if (e && e.message === 'no-number') return 'このこもっちには、まだ番号がありません。「バッジ診断」タブで番号を設定してから、もう一度書き込んでください。';
     if (e && e.message === 'timeout') return 'バッジから返事がありません。近づけてもう一度お試しください。';
     if (e && String(e.message).startsWith('badge:')) return 'バッジが受け取れませんでした。もう一度お試しください。';
     return '接続できませんでした。バッジの電源とBluetoothを確認してください。';
@@ -333,11 +345,18 @@
     return before;
   }
 
+  // 本体の番号を変えたら、一覧に残っている名前も変える
+  function listRename(from, to) {
+    const list = listLoad();
+    list.items.forEach(it => { if (it.badge === from) it.badge = to; else if (it.badge === to) { it.badge = ''; it.resent = false; } });
+    listSave(list);
+  }
+
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   window.K = {
     NQ, LED_NUM, PALETTE, normalize, buildSlots, slotLook, encodeConfig, eventHash, matchParams, displayParams, encodeSim, decodeAnswers,
     previewFills, countFills, autoAssign, ledXY, logoSVG, badgeSVG, hasBluetooth, connectBadge, bleError,
-    listLoad, listSave, listFind, cleanId, listSend, listWritten, esc,
+    listLoad, listSave, listFind, cleanId, listSend, listWritten, listRename, unitName, esc,
   };
 })();

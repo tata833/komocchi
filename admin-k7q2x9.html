@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=10">
+<link rel="stylesheet" href="theme.css?v=11">
 <style>
   body { padding-bottom: 48px; }
   .top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
@@ -136,7 +136,7 @@
 <main id="main"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="komocchi.js?v=10"></script>
+<script src="komocchi.js?v=11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // =====================================================================
@@ -285,7 +285,7 @@ function tabQuestions() {
         <label class="f">ダイアログで選ぶ名前（案内文）<input class="in" data-f="devLabel" value="${esc(draft.device.label)}"></label>
         <label class="f">バッジ名の先頭（カンマ区切り）<input class="in" data-f="devPrefixes" value="${esc(draft.device.prefixes.join(', '))}"></label>
       </div>
-      <p class="hint">「バッジ名の先頭」はファームの <code>DEVICE_NAME</code> の頭と合わせます。例：<code>KOMOCCHI-01</code> なら <code>KOMOCCHI</code></p>
+      <p class="hint">「バッジ名の先頭」はファームの <code>NAME_HEAD</code> と合わせます。例：<code>KOMOCCHI-01</code> なら <code>KOMOCCHI</code></p>
       <label class="f">イベントID（同じIDのバッジ同士だけ照合）<input class="in" data-f="eventId" value="${esc(draft.eventId)}"></label>
       <p class="hint">イベントごとに別のIDにすると、隣の会場や別のイベントのバッジとは反応しません。変えたら、バッジは登録し直しが必要です。（バッジに送る値：<code>${K.eventHash(draft.eventId)}</code>）</p>
     </section>
@@ -493,6 +493,7 @@ async function writeAnswer(id) {
   let target = null, text, cls = 'ok';
   try {
     target = await K.connectBadge(live);
+    if (target.no === 0) throw new Error('no-number');   // 番号がないと、一覧でどの1台か分からない
     aStatus('書き込み中…');
     const res = await target.send(K.encodeConfig(live, slots, it.answers));
     if (res !== 'OK') throw new Error('badge:' + res);
@@ -536,6 +537,7 @@ function drawQRs() {
 
 // ================= バッジ診断タブ（テストプログラムの機能） =================
 let badge = null, pollTimer = null, polling = false;
+let byeMsg = '';   // 切断されたときに出す文（番号の設定のあとだけ使う）
 let testAnswers = {}, simAnswers = {};
 
 function answerForm(prefix, answers) {
@@ -590,11 +592,21 @@ function tabDebug() {
         <button class="btn small" data-a="dConnect" ${connected || !K.hasBluetooth() ? 'disabled' : ''}>接続</button>
         <button class="btn secondary small" data-a="dDisconnect" ${connected ? '' : 'disabled'}>切断</button>
       </div>
-      <p class="status" id="dStatus">${connected ? `接続中（${esc(badge.name)}）` : '未接続'}</p>
+      <p class="status" id="dStatus">${connected ? `接続中（${esc(badge.name)}${badge.no === 0 ? '・番号なし' : ''}）` : '未接続'}</p>
       <div class="kv" id="dState"><span>状態</span><span>接続すると表示されます</span></div>
       <table class="peers"><thead><tr><th>近くのバッジ</th><th>電波</th><th>範囲</th><th>最寄り</th><th>一致</th></tr></thead>
         <tbody id="dPeers"><tr><td colspan="5" class="no">なし</td></tr></tbody></table>
       <p class="hint">電波は0に近いほど近い。「最寄り」が「互い」になると照合されます。照合は編集中の質問で表示しています。</p>
+    </section>
+    <section class="card">
+      <h2>本体の番号</h2>
+      ${connected && badge.no === null ? '<p>このバッジのプログラムは、番号の設定に対応していません。最新版を書き込んでください。</p>' : `
+      <p>${!connected ? '接続すると、今の番号が出ます。' : badge.no ? `今の番号：<b>${String(badge.no).padStart(2, '0')}</b>` : '<b>まだ番号がありません。</b>'}</p>
+      <div class="row">
+        <input class="in" id="unitNo" type="number" min="1" max="99" inputmode="numeric" placeholder="1〜99" aria-label="本体の番号" style="width:110px" ${connected ? '' : 'disabled'}>
+        <button class="btn small" data-a="dNo" ${connected ? '' : 'disabled'}>番号を設定</button>
+      </div>
+      <p class="hint" style="margin-top:0">1台に1回だけ設定します。本体にも同じ番号を書いてください。電源を切っても、登録を消しても残ります。同じ番号を2台に付けないでください。</p>`}
     </section>
     <section class="card">
       <h2>LEDテスト</h2>
@@ -837,7 +849,7 @@ main.addEventListener('click', async e => {
     case 'dConnect':
       dStatus('バッジを選んでください…');
       try {
-        badge = await K.connectBadge(draft, () => { badge = null; clearInterval(pollTimer); if (tab === 'dbg') { testAnswers = readForm('test'); simAnswers = readForm('sim'); render(); dStatus('切断されました'); } });
+        badge = await K.connectBadge(draft, () => { badge = null; clearInterval(pollTimer); if (tab === 'dbg') { testAnswers = readForm('test'); simAnswers = readForm('sim'); render(); byeMsg ? dStatus(byeMsg, 'ok') : dStatus('切断されました'); } byeMsg = ''; });
         const { slots } = K.buildSlots(draft);
         const cur = K.decodeAnswers(draft, slots, await badge.readAnswers());
         if (cur) testAnswers = cur;
@@ -847,6 +859,17 @@ main.addEventListener('click', async e => {
       } catch (err) { badge = null; dStatus(K.bleError(err), 'err'); }
       return;
     case 'dDisconnect': badge && badge.disconnect(); return;
+    case 'dNo': {
+      const no = +$('unitNo').value, old = badge.name;
+      if (!Number.isInteger(no) || no < 1 || no > 99) return dStatus('番号は1〜99で入力してください', 'err');
+      if (await badgeCmd('no=' + no, '番号を設定しています…')) {
+        const name = K.unitName(draft, no);
+        if (name !== old) K.listRename(old, name);
+        byeMsg = `✓ 番号を ${String(no).padStart(2, '0')} にしました。こもっちが再起動し、名前が ${name} になります`;
+        badge && badge.disconnect();   // 本体はこのあと自分で再起動する
+      }
+      return;
+    }
     case 'dTest': return badgeCmd('test', 'LEDテスト中');
     case 'dClear': { const name = badge.name; if (await badgeCmd('clear', '登録を消しました')) K.listWritten(name, ''); return; }
     case 'dSend': {
