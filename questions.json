@@ -1,8 +1,8 @@
 {
-  "version": 6,
+  "version": 7,
   "brand": "こもっち",
   "event": "プロジェクト制作実習2　中間発表会",
-  "eventId": "pj2-chukan-2026",
+  "eventId": "komocchi-2026-12-28",
   "device": {
     "label": "KOMOCCHI",
     "prefixes": [
@@ -25,117 +25,377 @@
   },
   "questions": [
     {
-      "id": "qmvsutjqn",
+      "id": "nendai",
       "type": "single",
       "title": [
-        "今日の気分は？"
+        "年代は？"
       ],
-      "hint": "一つだけ選んでください",
+      "hint": "1つだけ選んでください",
       "color": 1,
       "leds": [
         0,
-        1,
+        1
+      ],
+      "choices": [
+        {
+          "label": "20代前半"
+        },
+        {
+          "label": "20代後半"
+        },
+        {
+          "label": "30代前半"
+        },
+        {
+          "label": "30代後半"
+        },
+        {
+          "label": "40代"
+        },
+        {
+          "label": "50代以上"
+        }
+      ]
+    },
+    {
+      "id": "shusshin",
+      "type": "single",
+      "title": [
+        "出身は？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 3,
+      "leds": [
         2,
-        3,
+        3
+      ],
+      "choices": [
+        {
+          "label": "北海道・東北"
+        },
+        {
+          "label": "関東"
+        },
+        {
+          "label": "中部"
+        },
+        {
+          "label": "近畿"
+        },
+        {
+          "label": "中国・四国"
+        },
+        {
+          "label": "九州・沖縄"
+        },
+        {
+          "label": "海外"
+        }
+      ]
+    },
+    {
+      "id": "ketsueki",
+      "type": "single",
+      "title": [
+        "血液型は？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 4,
+      "leds": [
         4,
         5
       ],
       "choices": [
         {
-          "label": "さいこう！"
+          "label": "A型"
         },
         {
-          "label": "ふつう"
+          "label": "B型"
         },
         {
-          "label": "びみょう"
+          "label": "O型"
+        },
+        {
+          "label": "AB型"
         }
       ]
     },
     {
-      "id": "qmw1p0i0p",
+      "id": "pet",
       "type": "single",
       "title": [
-        "朝型？夜型？"
+        "飼うなら、どのペット？"
       ],
       "hint": "1つだけ選んでください",
-      "color": 3,
+      "color": 2,
       "leds": [
         6,
-        7,
+        7
+      ],
+      "choices": [
+        {
+          "label": "犬"
+        },
+        {
+          "label": "猫"
+        },
+        {
+          "label": "うさぎ・ハムスター"
+        },
+        {
+          "label": "鳥"
+        },
+        {
+          "label": "魚・は虫類"
+        }
+      ]
+    },
+    {
+      "id": "seiza",
+      "type": "single",
+      "title": [
+        "星座は？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 5,
+      "leds": [
         8,
-        9,
+        9
+      ],
+      "choices": [
+        {
+          "label": "おひつじ座"
+        },
+        {
+          "label": "おうし座"
+        },
+        {
+          "label": "ふたご座"
+        },
+        {
+          "label": "かに座"
+        },
+        {
+          "label": "しし座"
+        },
+        {
+          "label": "おとめ座"
+        },
+        {
+          "label": "てんびん座"
+        },
+        {
+          "label": "さそり座"
+        },
+        {
+          "label": "いて座"
+        },
+        {
+          "label": "やぎ座"
+        },
+        {
+          "label": "みずがめ座"
+        },
+        {
+          "label": "うお座"
+        }
+      ]
+    },
+    {
+      "id": "seikaku",
+      "type": "single",
+      "title": [
+        "性格は？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 6,
+      "leds": [
         10,
         11
       ],
       "choices": [
         {
-          "label": "朝型"
+          "label": "内向的"
         },
         {
-          "label": "夜型"
+          "label": "外向的"
         }
       ]
     },
     {
-      "id": "qmw1p10vr",
+      "id": "shumi",
       "type": "single",
       "title": [
-        "一番好きな季節は？"
+        "趣味は？"
       ],
       "hint": "1つだけ選んでください",
-      "color": 2,
+      "color": 8,
       "leds": [
         12,
-        13,
+        13
+      ],
+      "choices": [
+        {
+          "label": "映画・ドラマ"
+        },
+        {
+          "label": "音楽"
+        },
+        {
+          "label": "読書・マンガ"
+        },
+        {
+          "label": "ゲーム"
+        },
+        {
+          "label": "スポーツ"
+        },
+        {
+          "label": "旅行"
+        },
+        {
+          "label": "食べ歩き"
+        },
+        {
+          "label": "ものづくり"
+        }
+      ]
+    },
+    {
+      "id": "indoor",
+      "type": "single",
+      "title": [
+        "インドア派？アウトドア派？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 1,
+      "leds": [
         14,
-        15,
+        15
+      ],
+      "choices": [
+        {
+          "label": "インドア派"
+        },
+        {
+          "label": "アウトドア派"
+        }
+      ]
+    },
+    {
+      "id": "tokugi",
+      "type": "single",
+      "title": [
+        "特技は？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 3,
+      "leds": [
         16,
         17
       ],
       "choices": [
         {
-          "label": "春"
+          "label": "料理"
         },
         {
-          "label": "夏"
+          "label": "スポーツ"
         },
         {
-          "label": "秋"
+          "label": "歌・楽器"
         },
         {
-          "label": "冬"
+          "label": "絵・ものづくり"
+        },
+        {
+          "label": "語学"
+        },
+        {
+          "label": "パソコン"
+        },
+        {
+          "label": "片付け・掃除"
+        },
+        {
+          "label": "人の話を聞くこと"
         }
       ]
     },
     {
-      "id": "qmw1p27w5",
+      "id": "sake",
       "type": "single",
       "title": [
-        "休日はどう過ごす？"
+        "好きなお酒は？"
       ],
       "hint": "1つだけ選んでください",
       "color": 4,
       "leds": [
         18,
-        19,
+        19
+      ],
+      "choices": [
+        {
+          "label": "ビール"
+        },
+        {
+          "label": "ワイン"
+        },
+        {
+          "label": "日本酒"
+        },
+        {
+          "label": "焼酎・ウイスキー"
+        },
+        {
+          "label": "サワー・カクテル"
+        },
+        {
+          "label": "お酒は飲まない"
+        }
+      ]
+    },
+    {
+      "id": "kodomo",
+      "type": "single",
+      "title": [
+        "子供は欲しい？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 2,
+      "leds": [
         20,
-        21,
+        21
+      ],
+      "choices": [
+        {
+          "label": "欲しい"
+        },
+        {
+          "label": "欲しくない"
+        },
+        {
+          "label": "相手と相談して決めたい"
+        }
+      ]
+    },
+    {
+      "id": "machi",
+      "type": "single",
+      "title": [
+        "住むなら都会？田舎？"
+      ],
+      "hint": "1つだけ選んでください",
+      "color": 5,
+      "leds": [
         22,
         23
       ],
       "choices": [
         {
-          "label": "外に出かける"
+          "label": "都会"
         },
         {
-          "label": "家でゆっくり"
-        },
-        {
-          "label": "趣味に没頭"
-        },
-        {
-          "label": "予定でいっぱい"
+          "label": "田舎"
         }
       ]
     }
