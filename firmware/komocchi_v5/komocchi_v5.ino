@@ -18,6 +18,7 @@
 // ・2026-12-28: 起動したとき（スリープから起きたときも）、登録があれば、その内容を2秒間光らせる
 // ・2026-12-28: 全台に同じプログラムを書き込めるようにした。こもっち本体の番号は、運営ページの
 //   「バッジ診断」から1台に1回設定する（本体に保存。電源を切っても、書き込み直しても、登録を消しても残る）
+// ・2026-12-28: リングの0番（光り始める位置）を、運営ページの「バッジ診断」から1台ごとに変えられるようにした
 //
 // 仕組み: 各Atomが「イベントID」「自分の回答」「自分にとって最寄りの相手のID」を
 //         アドバタイズに載せて発信。相手の発信に自分のIDがあれば「互いに最寄り」
@@ -61,6 +62,7 @@
 #define IDLE_LEVEL    40    // 待機中の弱い点灯の強さ（0〜255。0なら待機中は消灯）
 #define SLEEP_HOLD_MS 5000  // これ以上押し続けるとスリープ
 #define BOOT_SHOW_MS  2000  // 起動したとき、登録した内容を光らせる時間（受付での動作の確認用）
+#define TOP_SHOW_MS   60000 // 0番の位置を決めている間、0番を光らせておく時間（切断するか topoff で終わる）
 #define STATUS_DEBUG  0     // 1にすると本体LEDに照合の状態を出す（調整用。撮影・本番は0）
 
 // ===== ハード =====
@@ -76,7 +78,8 @@ const uint64_t ALL_LEDS = (1ULL << LED_NUM) - 1;
 const uint8_t  FLAG_GROUP = 0x04;
 #define ADV_LEN (11 + ANSB)   // cid(2) magic(2) proto(1) event(2) flags(1) ans(6) nearest(3)
 
-CRGB hexLeds[LED_NUM];
+CRGB hexLeds[LED_NUM];   // 光らせる内容。0番は「光り始める位置」
+CRGB ringOut[LED_NUM];   // 実際にリングへ送る並び。0番は配線の先頭のLED（showAll で hexLeds から作る）
 CRGB statusLed[1];
 
 Preferences prefs;
@@ -92,6 +95,7 @@ uint64_t qmask[NQ];     // 一致時に光らせるLED
 uint8_t  myId[3];       // 自分のBLEアドレス下位3バイト
 uint8_t  unitNo = 0;    // こもっち本体の番号（1〜99。0=まだ設定していない）
 char     unitName[12];  // Bluetoothの画面に出る名前
+uint8_t  topLed = 0;    // 0番の位置。配線の先頭から数えて何個目のLEDを0番にするか（0〜LED_NUM-1）
 uint16_t eventHash = 0; // イベントID（Webでハッシュ化した16bit）
 int      nearRssi = -DEF_NEAR, exitRssi = -DEF_EXIT;
 uint8_t  bright = DEF_BRIGHT;
@@ -120,6 +124,7 @@ portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
 
 unsigned long flashUntil = 0, previewUntil = 0;
 unsigned long testUntil = 0;              // LEDテスト（番号順に点灯）
+unsigned long topUntil = 0;               // 0番の位置を決めている間、0番だけを赤く光らせる
 unsigned long restartAt = 0;              // 番号を設定したあと、再起動する時刻（0=しない）
 
 // ---- デバッグ: 仮想の相手（同じイベントの、互いに最寄りの相手として扱う）----
@@ -259,12 +264,12 @@ String emptyConfig() {
   return s;
 }
 
-// スマホが読み出す値（回答と、本体の番号）
+// スマホが読み出す値（回答と、本体の番号と、0番の位置）
 void updateReadValue() {
   String a = "a=";
   for (int i = 0; i < NQ; i++) a += String(answers[i], HEX);
-  char no[8];
-  snprintf(no, sizeof(no), ";no=%02d", unitNo);
+  char no[20];
+  snprintf(no, sizeof(no), ";no=%02d;top=%02d", unitNo, topLed);
   a += no;
   configChar->setValue(a.c_str());
 }
@@ -309,6 +314,7 @@ void saveAndApply(const String &cfg) {
   advDirty = true;
   flashUntil   = millis() + 600;
   previewUntil = millis() + 2400;
+  topUntil = 0;
   Serial.println("saved: " + cfg);
 }
 
@@ -475,6 +481,7 @@ class ConfigCB : public BLECharacteristicCallbacks {
 void startLedTest() {
   testUntil = millis() + LED_NUM * 80 + 300;
   previewUntil = testUntil + 2400;
+  topUntil = 0;
 }
 
 void handlePending() {
@@ -524,6 +531,23 @@ void handlePending() {
     statusChar->notify();
     return;
   }
+  if (cfg.startsWith("top=")) {          // 0番の位置: top=<0〜23>。保存して、新しい0番を赤く光らせる
+    String t = cfg.substring(4);
+    bool digits = t.length() >= 1 && t.length() <= 2;
+    for (unsigned int i = 0; i < t.length(); i++) if (t[i] < '0' || t[i] > '9') digits = false;
+    int top = digits ? t.toInt() : LED_NUM;
+    if (top < LED_NUM) {
+      if (top != topLed) { topLed = top; prefs.putUChar("top", topLed); updateReadValue(); }
+      testUntil = flashUntil = previewUntil = 0;
+      topUntil = millis() + TOP_SHOW_MS;
+      statusChar->setValue("TOP");
+    } else {
+      statusChar->setValue("ERR");
+    }
+    statusChar->notify();
+    return;
+  }
+  if (cfg == "topoff")   { topUntil = 0; statusChar->setValue("TOPOFF"); statusChar->notify(); return; }
   if (cfg == "wave")     { statusChar->setValue("ERR"); statusChar->notify(); return; }     // 合図はなくした
   if (cfg == "toggleok") { statusChar->setValue("NGOFF"); statusChar->notify(); return; }   // OK/NGはなくした
 
@@ -577,6 +601,11 @@ void drawHex(bool matched, const uint8_t *peerAns) {
     for (int i = 0; i < LED_NUM; i++) hexLeds[i] = (i <= lit) ? WARM : CRGB(CRGB::Black);
     return;
   }
+  if (now < topUntil) {     // 0番の位置を決めている間: 0番だけを赤く光らせる
+    fill_solid(hexLeds, LED_NUM, CRGB::Black);
+    hexLeds[0] = CRGB::Red;
+    return;
+  }
   if (now < testUntil) {    // LEDテスト: 0番=赤、1番から白で順に点灯（向きと配線の確認用）
     int k = (int)((now - (testUntil - LED_NUM * 80 - 300)) / 80);
     for (int i = 0; i < LED_NUM; i++)
@@ -611,6 +640,12 @@ void drawHex(bool matched, const uint8_t *peerAns) {
   fill_solid(hexLeds, LED_NUM, idleColor());   // 待機中
 }
 
+// 0番の位置のぶんだけ並びをずらして、リングへ送る
+void showAll() {
+  for (int i = 0; i < LED_NUM; i++) ringOut[(i + topLed) % LED_NUM] = hexLeds[i];
+  FastLED.show();
+}
+
 // 本体LED: スマホ接続中=緑、それ以外は消灯
 // STATUS_DEBUG=1 のときだけ、互いに最寄り=青 / 片側だけ最寄り=青の点滅
 void drawStatus(bool mutual, bool oneSided) {
@@ -628,7 +663,7 @@ void enterSleep() {
   Serial.println("スリープ");
   fill_solid(hexLeds, LED_NUM, CRGB::Black);
   statusLed[0] = CRGB::Black;
-  FastLED.show();
+  showAll();
   while (digitalRead(BTN_PIN) == LOW) delay(10);   // 指を離すまで待つ
   delay(50);
   sleepMagic = SLEEP_MAGIC;
@@ -718,7 +753,7 @@ void setup() {
   memset(peers, 0, sizeof(peers));
   memset(heldAns, 0, sizeof(heldAns));
 
-  FastLED.addLeds<WS2812B, LED_PIN, GRB>(hexLeds, LED_NUM);
+  FastLED.addLeds<WS2812B, LED_PIN, GRB>(ringOut, LED_NUM);
   FastLED.addLeds<WS2812, STATUS_PIN, GRB>(statusLed, 1);
   FastLED.setBrightness(DEF_BRIGHT);
   FastLED.setMaxPowerInVoltsAndMilliamps(5, MAX_MA);
@@ -730,6 +765,9 @@ void setup() {
   unitNo = prefs.getUChar("no", 0);
   if (unitNo >= 1 && unitNo <= 99) snprintf(unitName, sizeof(unitName), "%s-%02d", NAME_HEAD, unitNo);
   else { unitNo = 0; snprintf(unitName, sizeof(unitName), "%s", NAME_HEAD); }
+
+  topLed = prefs.getUChar("top", 0);
+  if (topLed >= LED_NUM) topLed = 0;
 
   BLEDevice::init(unitName);
   uint8_t me[6];
@@ -774,6 +812,7 @@ void setup() {
 void loop() {
   handlePending();
   if (restartAt && (long)(millis() - restartAt) > 0) ESP.restart();
+  if (!phoneConnected) topUntil = 0;     // 0番の位置を決めている途中で切断されたら、ふつうの光り方に戻す
   keepScanning();
   checkButton();
 
@@ -809,7 +848,7 @@ void loop() {
 
   drawHex(matched, peerAns);
   drawStatus(mutual, oneSided);
-  FastLED.show();
+  showAll();
 
   updateDebugValue();
   debugPrint(mutual);

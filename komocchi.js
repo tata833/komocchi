@@ -262,12 +262,18 @@
     try { dbg = await svc.getCharacteristic(DEBUG_UUID); } catch (e) {}
     // 本体の番号は、バッジの中の値を読む（端末が古い名前を覚えていることがあるため、画面に出る名前だけに頼らない）
     //   no: 1〜99 / 0=まだ番号がない / null=番号の設定に対応していない前のプログラム
-    let no = null;
-    try { const m = /;no=(\d\d)/.exec(dec.decode(await cfg.readValue())); if (m) no = +m[1]; } catch (e) {}
+    //   top: 0番の位置（0〜23） / null=0番の位置の設定に対応していない前のプログラム
+    let no = null, top = null;
+    try {
+      const text = dec.decode(await cfg.readValue());
+      const m = /;no=(\d\d)/.exec(text), p = /;top=(\d\d)/.exec(text);
+      if (m) no = +m[1];
+      if (p) top = +p[1];
+    } catch (e) {}
     await sts.startNotifications();
     const badge = {
       device, cfg, sts, dbg,
-      no,
+      no, top,
       name: no ? unitName(data, no) : no === 0 ? data.device.label : device.name || '',
       // "!"〜"#" で分割送信し、バッジの返事（OK/ERR/SIM…）を待つ
       async send(text, timeout = 6000) {

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=14">
+<link rel="stylesheet" href="theme.css?v=15">
 <style>
   body { padding-bottom: 48px; }
   .top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
@@ -68,6 +68,10 @@
   .badge-slot { font-size: 11px; font-weight: 700; color: var(--sub); background: var(--track); border-radius: 8px; padding: 2px 8px; }
 
   /* LEDリング */
+  .toprow { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 12px; }
+  .toprow .btn { width: 72px; font-size: 18px; }
+  #topNow { display: inline-block; min-width: 2ch; text-align: right; font-size: 22px; font-weight: 700; }
+  #topBox summary { cursor: pointer; font-weight: 700; }
   .ringwrap { display: flex; justify-content: center; }
   .ring { width: 100%; max-width: 340px; touch-action: manipulation; }
   .ring .led { cursor: pointer; }
@@ -136,7 +140,7 @@
 <main id="main"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="komocchi.js?v=14"></script>
+<script src="komocchi.js?v=15"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // =====================================================================
@@ -351,13 +355,13 @@ function tabLed() {
       <p class="hint">「1つだけ選ぶ」質問は、どの選択肢で一致しても、その質問の場所が同じ色で光ります。</p>
     </section>
     <section class="card">
-      <h2>リングの向き</h2>
-      <p class="hint">「バッジ診断」タブのLEDテストで、0番が赤く光ります。実物と同じになるように合わせてください。</p>
+      <h2>画面の絵の向き</h2>
+      <p class="hint">ここで変わるのは、このページのリングの絵だけです。こもっちの光り始める位置は、「バッジ診断」タブの「0番の位置」で変えます。</p>
       <div class="grid2">
-        <label class="f">0番の位置
+        <label class="f">絵の0番の位置
           <select class="in" data-f="startAngle">${[[0, '上（12時）'], [90, '右（3時）'], [180, '下（6時）'], [270, '左（9時）']]
             .map(([v, l]) => `<option value="${v}" ${+draft.ring.startAngle === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="f">回る向き
+        <label class="f">絵の回る向き
           <select class="in" data-f="clockwise">
             <option value="1" ${draft.ring.clockwise ? 'selected' : ''}>時計回り</option>
             <option value="0" ${!draft.ring.clockwise ? 'selected' : ''}>反時計回り</option>
@@ -609,6 +613,21 @@ function tabDebug() {
       <p class="hint" style="margin-top:0">1台に1回だけ設定します。本体にも同じ番号を書いてください。電源を切っても、登録を消しても残ります。同じ番号を2台に付けないでください。</p>`}
     </section>
     <section class="card">
+      <h2>0番の位置</h2>
+      ${!connected ? '<p>接続すると、変えられます。</p>' : badge.top === null ? '<p>このバッジのプログラムは、0番の位置の設定に対応していません。最新版を書き込んでください。</p>' : `
+      <details id="topBox">
+        <summary>0番の位置を変える</summary>
+        <div class="toprow">
+          <button class="btn secondary small" data-a="dTop" data-d="-1" aria-label="0番を1つ前のLEDにする">◀</button>
+          <span><span id="topNow">${badge.top}</span> 個ずらし</span>
+          <button class="btn secondary small" data-a="dTop" data-d="1" aria-label="0番を1つ次のLEDにする">▶</button>
+        </div>
+        <p class="status" id="topMsg"></p>
+        <p class="hint">赤く光っているLEDが、今の0番です。光り始めてほしい所に来るまで、◀ か ▶ を押してください。押すたびに保存します。</p>
+      </details>`}
+      <p class="hint">リングが光り始める位置です。こもっち1台ごとに決めます。電源を切っても、登録を消しても残ります。</p>
+    </section>
+    <section class="card">
       <h2>LEDテスト</h2>
       <button class="btn small" data-a="dTest" ${connected ? '' : 'disabled'}>番号順に点灯</button>
       <p class="hint">0番が赤、1番以降が白で順に点灯し、そのあと登録内容を表示します。</p>
@@ -670,9 +689,32 @@ async function poll() {
   } catch (e) {} finally { polling = false; }
 }
 
+// 診断の読み出しと重なると、送信が失敗することがある。読み出しが終わるのを待ち、送り終わるまで次の読み出しを止める
+async function sendQuiet(text) {
+  for (let i = 0; polling && i < 50; i++) await new Promise(r => setTimeout(r, 30));
+  polling = true;
+  try { return await badge.send(text); } finally { polling = false; }
+}
+
+// 0番の位置を保存して、0番を赤く光らせる
+async function setTop(n) {
+  const btns = document.querySelectorAll('[data-a="dTop"]');
+  const say = (t, cls = '') => { const el = $('topMsg'); if (el) { el.textContent = t; el.className = 'status ' + cls; } };
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    if (await sendQuiet('top=' + n) !== 'TOP') throw new Error('badge:ERR');
+    const moved = n !== badge.top;
+    badge.top = n;
+    if ($('topNow')) $('topNow').textContent = n;
+    say(moved ? '✓ 保存しました' : '', 'ok');
+  } catch (e) { say(K.bleError(e), 'err'); }
+  btns.forEach(b => { b.disabled = false; });
+}
+const topOff = () => { if (badge && $('topBox') && $('topBox').open) sendQuiet('topoff').catch(() => {}); };
+
 async function badgeCmd(text, okMsg) {
   try {
-    const res = await badge.send(text);
+    const res = await sendQuiet(text);
     if (res === 'ERR') dStatus('バッジが受け取れませんでした', 'err');
     else { dStatus(okMsg, 'ok'); return true; }
   } catch (e) { dStatus(K.bleError(e), 'err'); }
@@ -691,7 +733,7 @@ function render() {
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]');
   if (!b) return;
-  if (tab === 'dbg') { testAnswers = readForm('test'); simAnswers = readForm('sim'); }
+  if (tab === 'dbg') { testAnswers = readForm('test'); simAnswers = readForm('sim'); topOff(); }
   tab = b.dataset.tab; render(); window.scrollTo(0, 0);
 });
 
@@ -726,6 +768,11 @@ main.addEventListener('input', e => {
   }
   touch(false);
 });
+// 「0番の位置を変える」を開いたら今の0番を光らせ、閉じたら消す
+main.addEventListener('toggle', e => {
+  if (e.target.id !== 'topBox' || !badge) return;
+  if (e.target.open) setTop(badge.top); else sendQuiet('topoff').catch(() => {});
+}, true);
 main.addEventListener('change', e => { if (e.target.dataset.f === 'type' || e.target.dataset.f === 'startAngle' || e.target.dataset.f === 'clockwise') return; });
 
 $('toast').addEventListener('click', e => {
@@ -870,6 +917,7 @@ main.addEventListener('click', async e => {
       }
       return;
     }
+    case 'dTop': return setTop((badge.top + +b.dataset.d + K.LED_NUM) % K.LED_NUM);
     case 'dTest': return badgeCmd('test', 'LEDテスト中');
     case 'dClear': { const name = badge.name; if (await badgeCmd('clear', '登録を消しました')) K.listWritten(name, ''); return; }
     case 'dSend': {
