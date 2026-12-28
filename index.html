@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=12">
+<link rel="stylesheet" href="theme.css?v=13">
 <style>
   /* 画面: Figmaの 390×844 フレーム（上56 / 左右24 / 下40、要素間20） */
   .screen {
@@ -48,8 +48,6 @@
   .hero { flex: 1 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
   .hero-logo { width: 190px; height: 152px; }
 
-  .info { display: flex; flex-direction: column; gap: 4px; }
-  .info strong { font-size: 14px; line-height: 1.5; }
   .summary { display: flex; flex-direction: column; gap: 10px; }
   .summary .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .summary .k { font-size: 13px; color: var(--sub); line-height: 1.5; }
@@ -92,7 +90,7 @@
 <body>
 <main id="app" class="screen" aria-live="polite"></main>
 
-<script src="komocchi.js?v=12"></script>
+<script src="komocchi.js?v=13"></script>
 <script>
 const app = document.getElementById('app');
 const STORE = 'komocchi5.v1';
@@ -132,7 +130,6 @@ const screens = {
         <p class="lead center">質問に答えると、近くにいる相手との共通点の数に応じて、バッジが光ります。</p>
       </div>
       ${alert}
-      <div class="card info"><strong>質問に答えるだけ。約1分で完了</strong><p class="note">アプリのインストールは不要です</p></div>
       <button class="btn" data-act="start" ${configError ? 'disabled' : ''}>はじめる</button>`;
   },
 
