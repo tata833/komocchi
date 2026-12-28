@@ -1,6 +1,6 @@
 // オフライン対応: 一度開けば、圏外の会場でも同じ端末でページが開ける
 // サイトを更新したら CACHE の番号を上げる
-const CACHE = 'komocchi-v5';
+const CACHE = 'komocchi-v6';
 const CORE = ['./', 'index.html', 'komocchi.js', 'theme.css', 'questions.json', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {
@@ -10,7 +10,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('komocchi') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

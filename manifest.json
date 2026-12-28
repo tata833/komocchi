@@ -1,6 +1,6 @@
 {
-  "name": "こもっち",
-  "short_name": "こもっち",
+  "name": "こもっち v5",
+  "short_name": "こもっちv5",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f8f4ec",

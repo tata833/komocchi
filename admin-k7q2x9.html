@@ -136,7 +136,7 @@
 // =====================================================================
 const $ = id => document.getElementById(id);
 const esc = K.esc;
-const DRAFT = 'komocchi.draft', GH = 'komocchi.gh';
+const DRAFT = 'komocchi5.draft', GH = 'komocchi5.gh';
 const main = $('main');
 
 let live = null;          // 公開中の questions.json
@@ -176,7 +176,7 @@ function touch(structural) {
   if (structural) render();
 }
 
-// ---------- 枠（バッジ側の8枠） ----------
+// ---------- 枠（バッジ側の12枠） ----------
 function slotInfo() {
   const { slots, error } = K.buildSlots(draft);
   return { slots, error, items: slots.map(s => {
@@ -192,8 +192,8 @@ function slotInfo() {
   }) };
 }
 
-function colorSelect(qi, value) {
-  return `<select class="in color" data-q="${qi}" data-f="qcolor">${Object.entries(K.PALETTE)
+function colorSelect(qi, value, field = 'qcolor') {
+  return `<select class="in color" ${qi >= 0 ? `data-q="${qi}"` : ''} data-f="${field}">${Object.entries(K.PALETTE)
     .map(([n, p]) => `<option value="${n}" ${+n === +value ? 'selected' : ''}>${p.name}</option>`).join('')}</select>`;
 }
 
@@ -227,7 +227,7 @@ function tabQuestions() {
             <option value="single" ${!isMulti ? 'selected' : ''}>1つだけ選ぶ</option>
             <option value="multi" ${isMulti ? 'selected' : ''}>いくつでも選ぶ</option>
           </select></label>
-        <label class="f">光の色（一致したとき）
+        <label class="f">光の色（②で使う）
           <div class="choice"><span class="sw" style="background:${K.PALETTE[q.color || 7].hex}"></span>${colorSelect(qi, q.color || 7)}</div></label>
       </div>
       ${isMulti ? `<label class="f">選べる上限<input class="in" type="number" min="1" max="${q.choices.length}" data-q="${qi}" data-f="max" value="${q.max || q.choices.length}"></label>` : ''}
@@ -252,7 +252,21 @@ function tabQuestions() {
       <div class="meter">${meter}</div>
       <p class="meter-text">${used} / ${K.NQ} 枠を使用</p>
       ${error ? `<div class="alert err">${esc(error)}</div>` : ''}
-      <p class="hint">バッジが照合できるのは最大8枠。「1つだけ選ぶ」質問は1枠、「いくつでも選ぶ」質問は選択肢の数だけ枠を使います。</p>
+      <p class="hint">バッジが照合できるのは最大${K.NQ}枠（質問は最大${K.NQ}問）。「1つだけ選ぶ」質問は1枠、「いくつでも選ぶ」質問は選択肢の数だけ枠を使います。</p>
+    </section>
+    <section class="card">
+      <h2>表示の設定</h2>
+      <label class="f">一致したときの光り方
+        <select class="in" data-f="dMode">
+          <option value="count" ${draft.display.mode === 'count' ? 'selected' : ''}>① 一致した数だけ光る（1色）</option>
+          <option value="color" ${draft.display.mode !== 'count' ? 'selected' : ''}>② 質問ごとの色で光る</option>
+        </select></label>
+      ${draft.display.mode === 'count' ? `
+      <label class="f">①の光の色
+        <div class="choice"><span class="sw" style="background:${K.PALETTE[draft.display.countColor || 7].hex}"></span>${colorSelect(-1, draft.display.countColor || 7, 'dColor')}</div></label>
+      <p class="hint">リングを枠の数（今は ${used} 個）で区切り、0番から一致した数の区画が点きます。共通点が0個のときも、1個と同じ光り方をします。</p>` : `
+      <p class="hint">一致した質問の区画が、その質問の色で点きます。色と区画は各質問の「光の色」と「LED」タブで決めます。共通点が0個と1個のときの光り方は未決定で、今は待機中の弱い光のままです。</p>`}
+      <p class="hint">ここを変えたら、公開したあとバッジに登録し直すと反映されます（書き込み直しは不要）。</p>
     </section>
     <section class="card">
       <h2>基本</h2>
@@ -270,15 +284,9 @@ function tabQuestions() {
       <div class="grid2">
         <label class="f">照合が始まる電波（dBm）<input class="in" type="number" data-f="mNear" value="${draft.match.near}"></label>
         <label class="f">照合が切れる電波（dBm）<input class="in" type="number" data-f="mExit" value="${draft.match.exit}"></label>
-        <label class="f">気配を感じる電波（dBm）<input class="in" type="number" data-f="mAura" value="${draft.match.aura}"></label>
         <label class="f">明るさ（5〜255）<input class="in" type="number" min="5" max="255" data-f="mBright" value="${draft.match.brightness}"></label>
       </div>
-      <label class="f">照合の相手
-        <select class="in" data-f="mGroup">
-          <option value="0" ${draft.match.group ? '' : 'selected'}>最寄りの1人（フェス・コミケ向け）</option>
-          <option value="1" ${draft.match.group ? 'selected' : ''}>範囲内の全員（新歓・交流会向け）</option>
-        </select></label>
-      <p class="hint">電波は0に近いほど近距離です。「照合が切れる」は「始まる」より小さく、「気配」はさらに小さくします。値は「バッジ診断」タブの電波の数字を見ながら、会場に合わせて決めてください。</p>
+      <p class="hint">照合するのは、互いに最も近い1人だけです（1対1）。電波は0に近いほど近距離です。「照合が切れる」は「始まる」より小さくします。値は「バッジ診断」タブの電波の数字を見ながら、会場に合わせて決めてください。</p>
     </section>
     ${qs}
     <button class="btn ghost" data-a="qAdd">＋ 質問を追加</button>`;
@@ -312,6 +320,7 @@ function tabLed() {
   const free = K.LED_NUM - used.size;
   return `
     ${error ? `<div class="alert err">${esc(error)}（質問タブで枠を減らしてください）</div>` : ''}
+    ${draft.display.mode === 'count' ? '<div class="alert">今は「① 一致した数だけ光る」です。①では0番から一致した数の区画が点くので、ここの割り当ては使いません（②に切り替えたときに使います）。</div>' : ''}
     <section class="card">
       <h2>一致したときに光る場所</h2>
       <p class="hint">下のリストで枠を選んでから、リングのLEDをタップして割り当てます。もう一度タップすると外れます。リングは「全部一致したとき」の光り方です。</p>
@@ -329,11 +338,11 @@ function tabLed() {
           <span class="sw" style="background:${K.PALETTE[it.color].hex}"></span>
           <span>${esc(it.name)}</span><span class="cnt">${it.leds.length} 個</span>
         </button>`).join('')}</div>
-      <p class="hint">「1つだけ選ぶ」質問は、どの選択肢でも同じ場所が光り、色だけ選択肢ごとに変わります。</p>
+      <p class="hint">「1つだけ選ぶ」質問は、どの選択肢で一致しても、その質問の場所が同じ色で光ります。</p>
     </section>
     <section class="card">
       <h2>リングの向き</h2>
-      <p class="hint">バッジのボタンを短く押すと（LEDテスト）0番が赤く光ります。実物と同じになるように合わせてください。</p>
+      <p class="hint">「バッジ診断」タブのLEDテストで、0番が赤く光ります。実物と同じになるように合わせてください。</p>
       <div class="grid2">
         <label class="f">0番の位置
           <select class="in" data-f="startAngle">${[[0, '上（12時）'], [90, '右（3時）'], [180, '下（6時）'], [270, '左（9時）']]
@@ -354,6 +363,7 @@ function ghDefaults() {
   if (!g.owner && host.endsWith('.github.io')) g.owner = host.split('.')[0];
   if (!g.repo && host.endsWith('.github.io')) g.repo = location.pathname.split('/').filter(Boolean)[0] || `${g.owner}.github.io`;
   g.branch = g.branch || 'main';
+  if (g.path === 'v5/questions.json') g.path = '';   // 以前の置き場所が端末に残っていたら直す
   g.path = g.path || 'questions.json';
   return g;
 }
@@ -522,12 +532,13 @@ function tabDebug() {
       <p class="hint">0番が赤、1番以降が白で順に点灯し、そのあと登録内容を表示します。</p>
     </section>
     <section class="card">
-      <h2>ボタン操作</h2>
-      <div class="btns">
-        <button class="btn small" data-a="dWave" ${connected ? '' : 'disabled'}>合図を送る</button>
-        <button class="btn secondary small" data-a="dOk" ${connected ? '' : 'disabled'}>話しかけOK/NGを切替</button>
-      </div>
-      <p class="hint">本体ボタンと同じ操作です。短く押す＝合図、1〜5秒長押し＝OK/NG切替、5秒以上＝登録を消去。</p>
+      <h2>本体のボタン</h2>
+      <p class="hint">5秒以上押す＝スリープ（消灯）。スリープ中に押す＝起動。それ以外の押し方では何も起きません。</p>
+    </section>
+    <section class="card">
+      <h2>登録を消去</h2>
+      <button class="btn secondary small" data-a="dClear" ${connected ? '' : 'disabled'}>このバッジの登録を消す</button>
+      <p class="hint">閉会後、回収したバッジの回答を消します。</p>
     </section>
     <section class="card">
       <h2>テスト登録</h2>
@@ -542,7 +553,7 @@ function tabDebug() {
         <button class="btn small" data-a="dSim" ${connected ? '' : 'disabled'}>近づける（30秒）</button>
         <button class="btn secondary small" data-a="dSimOff" ${connected ? '' : 'disabled'}>離す</button>
       </div>
-      <p class="hint">この回答の相手と「互いに最寄り」になった扱いにします。仮想の相手は合図済みなので、近づけたあと「合図を送る」を押すと同期演出も確認できます。</p>
+      <p class="hint">この回答の相手と「互いに最寄り」になった扱いにします。バッジ1台だけで、一致したときの光り方を確認できます。</p>
     </section>`;
 }
 
@@ -562,10 +573,8 @@ async function poll() {
       <span>登録中の回答</span><span>${esc(answersText(mine))}</span>
       <span>互いに最寄り</span><span>${yesno(head.mu === '1')}</span>
       <span>一致して点灯</span><span>${yesno(head.mt === '1')}</span>
-      <span>話しかけ</span><span>${yesno(head.ok !== '0', 'OK', 'NG')}</span>
-      <span>合図</span><span>${yesno(head.wv === '1', '合図中', 'なし')}</span>
       <span>イベント</span><span>${esc(head.ev || '?')}${head.ev && head.ev.toLowerCase() !== K.eventHash(draft.eventId) ? ' <span class="no">（編集中のIDと違う）</span>' : ''}</span>
-      <span>照合の相手</span><span>${head.g === '1' ? '範囲内の全員' : '最寄りの1人'}</span>
+      <span>表示形式</span><span>${head.d === undefined ? '<span class="no">（v4のファーム）</span>' : head.d === '0' ? '① 一致した数' : '② 質問ごとの色'}</span>
       <span>仮想の相手</span><span>${head.sim && head.sim !== '0' ? `<span class="yes">あり（残り${esc(head.sim)}秒）</span>` : '<span class="no">なし</span>'}</span>`;
     const peers = lines.slice(1).filter(l => l.startsWith('p=')).map(l => {
       const [id, rssi, inR, near, back, ans] = l.slice(2).split(',');
@@ -617,9 +626,7 @@ main.addEventListener('input', e => {
     case 'eventId': draft.eventId = el.value.trim(); break;
     case 'mNear': draft.match.near = -Math.abs(+el.value || 61); break;
     case 'mExit': draft.match.exit = -Math.abs(+el.value || 76); break;
-    case 'mAura': draft.match.aura = -Math.abs(+el.value || 85); break;
     case 'mBright': draft.match.brightness = Math.max(5, Math.min(255, +el.value || 60)); break;
-    case 'mGroup': draft.match.group = el.value === '1'; break;
     case 'devPrefixes': draft.device.prefixes = el.value.split(',').map(s => s.trim()).filter(Boolean); break;
     case 'title': q.title = el.value.split('\n'); break;
     case 'hint': q.hint = el.value; break;
@@ -628,6 +635,8 @@ main.addEventListener('input', e => {
     case 'sumUnit': q.summary = { ...(q.summary || {}), unit: el.value }; break;
     case 'clabel': c.label = el.value; break;
     case 'qcolor': q.color = +el.value; el.previousElementSibling.style.background = K.PALETTE[q.color].hex; break;
+    case 'dMode': draft.display.mode = el.value === 'count' ? 'count' : 'color'; return touch(true);
+    case 'dColor': draft.display.countColor = +el.value; el.previousElementSibling.style.background = K.PALETTE[draft.display.countColor].hex; break;
     case 'type': q.type = el.value; if (q.type === 'multi') { q.max = q.max || Math.min(3, q.choices.length); q.summary = q.summary || { label: '', unit: '' }; } orderChanged = true; return touch(true);
     case 'startAngle': draft.ring.startAngle = +el.value; return touch(true);
     case 'clockwise': draft.ring.clockwise = el.value === '1'; return touch(true);
@@ -761,8 +770,7 @@ main.addEventListener('click', async e => {
       return;
     case 'dDisconnect': badge && badge.disconnect(); return;
     case 'dTest': return badgeCmd('test', 'LEDテスト中');
-    case 'dWave': return badgeCmd('wave', '合図を送りました');
-    case 'dOk': return badgeCmd('toggleok', '話しかけOK/NGを切り替えました');
+    case 'dClear': return badgeCmd('clear', '登録を消しました');
     case 'dSend': {
       testAnswers = readForm('test');
       const { slots, error } = K.buildSlots(draft);

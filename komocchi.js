@@ -1,11 +1,11 @@
 // こもっち 共通処理（本サイト index.html と 編集ページ の両方が読み込む）
-// ファーム ble_match_atom.ino v4 と合わせてある
+// ファーム ble_match_atom.ino v5（プロトコル v=4）と合わせてある
 (function () {
   const SERVICE_UUID = 'b5f3a1c0-4d2e-4f8a-9c1b-2a7e3d5f6a01';
   const CONFIG_UUID  = 'b5f3a1c1-4d2e-4f8a-9c1b-2a7e3d5f6a01';
   const STATUS_UUID  = 'b5f3a1c2-4d2e-4f8a-9c1b-2a7e3d5f6a01';
   const DEBUG_UUID   = 'b5f3a1c3-4d2e-4f8a-9c1b-2a7e3d5f6a01';
-  const NQ = 8;        // バッジに送れる枠の数（ファームの NQ）
+  const NQ = 12;       // バッジに送れる枠の数（ファームの NQ）。質問は最大12問
   const LED_NUM = 24;  // リングのLED数（ファームの LED_NUM）
   const CHUNK = 18;    // 1回の書き込みサイズ（テストプログラムで実績のある値）
 
@@ -35,8 +35,13 @@
     data.device = Object.assign({ label: 'こもっち', prefixes: ['KOMOCCHI', 'MyDevice'] }, data.device || {});
     // イベントID: 同じIDのバッジ同士だけ照合する（未設定ならイベント名を使う）
     data.eventId = String(data.eventId || data.event || 'komocchi');
-    // 照合の設定: 電波の強さ(dBm, 0に近いほど近い)・明るさ・グループモード
-    data.match = Object.assign({ near: -61, exit: -76, aura: -85, brightness: 60, group: false }, data.match || {});
+    // 照合の設定: 電波の強さ(dBm, 0に近いほど近い)・明るさ。照合の相手は、互いに最も近い1人だけ
+    data.match = Object.assign({ near: -61, exit: -76, brightness: 60 }, data.match || {});
+    // 表示形式: mode 'count'=①一致した数だけ光る / 'color'=②質問ごとの色で光る
+    //   countColor: ①の色。①では、共通点が0個のときも1個と同じ光り方をする（ファームが行う）
+    data.display = Object.assign({ mode: 'count', countColor: 7 }, data.display || {});
+    // なくした機能の設定（気配・範囲内の全員との照合・0個の表示・話しかけOK/NG）が古いデータに残っていたら消す
+    delete data.match.aura; delete data.match.group; delete data.display.zeroAsOne; delete data.features;
     return data;
   }
 
@@ -92,18 +97,28 @@
     return x.toString(16).padStart(4, '0');
   }
 
-  // 照合の設定を、ファームが受け付ける範囲にそろえる（t=近く,切れる,気配 は dBm の絶対値）
+  // 照合の設定を、ファームが受け付ける範囲にそろえる（t=近く,切れる は dBm の絶対値）
   function matchParams(data) {
     const m = data.match || {};
     const abs = (v, d) => Math.round(Math.abs(+v || d));
     const near = Math.min(100, Math.max(30, abs(m.near, 61)));
     const exit = Math.min(105, Math.max(near + 3, abs(m.exit, 76)));
-    const aura = Math.min(110, Math.max(exit, abs(m.aura, 85)));
     const b = Math.min(255, Math.max(5, Math.round(+m.brightness || 60)));
-    return { near, exit, aura, b, g: m.group ? 1 : 0 };
+    return { near, exit, b, g: 0 };   // g: 0=互いに最も近い1人とだけ照合
   }
 
-  // ファームの parseConfig 形式: v=3;e=<4桁>;a=<8桁>;c=<8桁>;m=<10桁×8>;t=<近く>,<切れる>,<気配>;b=<明るさ>;g=<0|1>
+  // 表示形式の設定を、ファームの値にそろえる
+  function displayParams(data, slots) {
+    const d = data.display || {};
+    return {
+      d: d.mode === 'count' ? 0 : 1,
+      k: Math.min(8, Math.max(1, +d.countColor || 7)),
+      s: Math.min(NQ, Math.max(1, slots.length)),
+    };
+  }
+
+  // ファームの parseConfig 形式:
+  //   v=4;e=<4桁>;a=<12桁>;c=<12桁>;m=<10桁×12>;t=<近く>,<切れる>;b=<明るさ>;g=<0|1>;d=<0|1>;k=<色>;s=<区画数>
   function encodeConfig(data, slots, answers) {
     const nib = nibbles(data, slots, answers);
     let a = '', c = '', m = '';
@@ -115,19 +130,20 @@
       c += look.color.toString(16);
       m += maskHex(look.leds);
     }
-    const p = matchParams(data);
-    return `v=3;e=${eventHash(data.eventId)};a=${a};c=${c};m=${m};t=${p.near},${p.exit},${p.aura};b=${p.b};g=${p.g}`;
+    const p = matchParams(data), dp = displayParams(data, slots);
+    return `v=4;e=${eventHash(data.eventId)};a=${a};c=${c};m=${m};t=${p.near},${p.exit};b=${p.b};g=${p.g}` +
+      `;d=${dp.d};k=${dp.k};s=${dp.s}`;
   }
 
-  // 仮想の相手（sim=<8桁>）
+  // 仮想の相手（sim=<12桁>）
   function encodeSim(data, slots, answers) {
     const nib = nibbles(data, slots, answers);
     return 'sim=' + Array.from({ length: NQ }, (_, s) => (nib[s] || 0).toString(16)).join('');
   }
 
-  // "a=XXXXXXXX" → answers
+  // "a=XXXXXXXXXXXX" → answers（v4ファームの8桁も読める）
   function decodeAnswers(data, slots, text) {
-    const mt = /a=([0-9a-fA-F]{8})/.exec(text || '');
+    const mt = /a=([0-9a-fA-F]{8,12})/.exec(text || '');
     if (!mt) return null;
     const nib = [...mt[1]].map(ch => parseInt(ch, 16));
     const answers = {};
@@ -141,10 +157,21 @@
     return answers;
   }
 
+  // ①個数表示: リングを枠の数で区切り、0番から n 区画を点灯（ファームの drawCount と同じ）
+  function countFills(data, slots, n) {
+    const fills = new Array(LED_NUM).fill(null);
+    const segs = Math.max(1, Math.min(NQ, slots.length));
+    const to = Math.round(Math.min(n, segs) * LED_NUM / segs);
+    const hex = (PALETTE[(data.display || {}).countColor] || PALETTE[7]).hex;
+    for (let i = 0; i < to; i++) fills[i] = hex;
+    return fills;
+  }
+
   // 全問一致したときの光り方（LED番号 → 色）
   function previewFills(data, slots, answers) {
-    const fills = new Array(LED_NUM).fill(null);
     const nib = nibbles(data, slots, answers);
+    if ((data.display || {}).mode === 'count') return countFills(data, slots, nib.filter(Boolean).length);
+    const fills = new Array(LED_NUM).fill(null);
     slots.forEach((s, i) => {
       if (!nib[i]) return;
       const q = data.questions[s.qi];
@@ -264,7 +291,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   window.K = {
-    NQ, LED_NUM, PALETTE, normalize, buildSlots, slotLook, encodeConfig, eventHash, matchParams, encodeSim, decodeAnswers,
-    previewFills, autoAssign, ledXY, logoSVG, badgeSVG, hasBluetooth, connectBadge, bleError, esc,
+    NQ, LED_NUM, PALETTE, normalize, buildSlots, slotLook, encodeConfig, eventHash, matchParams, displayParams, encodeSim, decodeAnswers,
+    previewFills, countFills, autoAssign, ledXY, logoSVG, badgeSVG, hasBluetooth, connectBadge, bleError, esc,
   };
 })();
