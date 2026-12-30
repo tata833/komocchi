@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=15">
+<link rel="stylesheet" href="theme.css?v=16">
 <style>
   /* 画面: Figmaの 390×844 フレーム（上56 / 左右24 / 下40、要素間20） */
   .screen {
@@ -40,7 +40,6 @@
   .lead { font-size: 14px; line-height: 1.5; color: var(--sub); }
   .lead.center { text-align: center; }
   .note { font-size: 12px; line-height: 1.5; color: var(--sub); }
-  .note.right { text-align: right; }
   .note.center { text-align: center; }
   .fine { font-size: 11px; line-height: 1.5; color: var(--sub); text-align: center; }
   .label { font-weight: 700; font-size: 13px; line-height: 1.5; color: var(--sub); }
@@ -59,14 +58,6 @@
     font-weight: 700; font-size: 18px; line-height: 1.5; outline: none; caret-color: var(--primary);
   }
   .input:focus { border-color: var(--primary); }
-
-  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-  .chip {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-    padding: 10px 16px; font-size: 14px; line-height: 1.5; cursor: pointer; white-space: nowrap;
-  }
-  .chip.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
-  .chip:disabled:not(.on) { opacity: .45; cursor: default; }
 
   .options { display: flex; flex-direction: column; gap: 12px; }
   .option {
@@ -90,13 +81,13 @@
 <body>
 <main id="app" class="screen" aria-live="polite"></main>
 
-<script src="komocchi.js?v=15"></script>
+<script src="komocchi.js?v=16"></script>
 <script>
 const app = document.getElementById('app');
 const STORE = 'komocchi5.v1';
 const esc = K.esc;
 
-let data = null, slots = [], configError = '';
+let data = null, configError = '';
 const fresh = ver => ({ answers: {}, ver, id: '', sentId: '' });   // id: 入力中の予約番号 / sentId: この端末から送った予約番号
 let state = fresh(0);
 let askId = '';   // すでに回答がある予約番号。置き換えてよいかを確かめている間だけ入る
@@ -116,7 +107,7 @@ function setStatus(text, err) {
   const el = document.getElementById('status');
   if (el) { el.textContent = text; el.className = 'status' + (err ? ' err' : ''); }
 }
-const isAnswered = q => { const a = state.answers[q.id]; return Array.isArray(a) ? a.length > 0 : typeof a === 'number'; };
+const isAnswered = q => typeof state.answers[q.id] === 'number';
 
 // ---------- 画面 ----------
 const screens = {
@@ -127,7 +118,7 @@ const screens = {
         <span class="tag white">${esc(data.event)}</span>
         ${K.logoSVG('hero-logo', data.brand)}
         <h1 class="s28">すれ違いから、<br>共通点を集めよう。</h1>
-        <p class="lead center">質問に答えると、近くにいる相手との共通点の数に応じて、バッジが光ります。</p>
+        <p class="lead center">質問に答えると、近くにいる相手との共通点を、バッジが光で知らせます。</p>
       </div>
       ${alert}
       <button class="btn" data-act="start" ${configError ? 'disabled' : ''}>はじめる</button>`;
@@ -137,26 +128,15 @@ const screens = {
     const q = data.questions[idx];
     const ans = state.answers[q.id];
     const n = data.questions.length;
-    let body, foot = '';
-    if (q.type === 'multi') {
-      const sel = Array.isArray(ans) ? ans : [];
-      const max = q.max || q.choices.length;
-      body = `<div class="chips" role="group">${q.choices.map((c, i) => {
-        const on = sel.includes(i);
-        return `<button class="chip ${on ? 'on' : ''}" data-act="pick" data-i="${i}" aria-pressed="${on}" ${!on && sel.length >= max ? 'disabled' : ''}>${esc(c.label)}</button>`;
-      }).join('')}</div>`;
-      foot = `<p class="note right">${sel.length} / ${max} 選択中</p>`;
-    } else {
-      body = `<div class="options" role="radiogroup">${q.choices.map((c, i) => {
-        const on = ans === i;
-        return `<button class="option ${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-act="pick" data-i="${i}"><span class="radio"></span>${esc(c.label)}</button>`;
-      }).join('')}</div>`;
-    }
+    const body = `<div class="options" role="radiogroup">${q.choices.map((c, i) => {
+      const on = ans === i;
+      return `<button class="option ${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-act="pick" data-i="${i}"><span class="radio"></span>${esc(c.label)}</button>`;
+    }).join('')}</div>`;
     return `${header()}${progress(idx + 1)}
       <div class="qtag"><span class="qnum">Q${idx + 1} / ${n}</span></div>
       <h1>${q.title.map(esc).join('<br>')}</h1>
       <p class="lead">${esc(q.hint)}</p>
-      ${body}${foot}
+      ${body}
       <div class="spacer"></div>
       <button class="btn" data-act="next" ${isAnswered(q) ? '' : 'disabled'}>次へ</button>
       <button class="link" data-act="skip">スキップ</button>`;
@@ -164,8 +144,7 @@ const screens = {
 
   confirm() {
     const rows = data.questions.map(q => {
-      const a = state.answers[q.id];
-      const text = !isAnswered(q) ? '答えない' : (Array.isArray(a) ? a : [a]).map(i => q.choices[i].label).join('・');
+      const text = isAnswered(q) ? q.choices[state.answers[q.id]].label : '答えない';
       return `<div class="row"><span class="k">${esc(q.title.join(''))}</span><span class="v">${esc(text)}</span></div>`;
     });
     return `${header()}
@@ -191,7 +170,8 @@ const screens = {
       </div>
       <div class="card summary">
         <div class="row"><span class="k">待機中</span><span class="v">リングが弱く光ります</span></div>
-        <div class="row"><span class="k">相手が近くにいる</span><span class="v">${data.display.mode === 'count' ? '共通点が多いほど、光る部分が増えます' : '共通点のある質問の色が光ります'}</span></div>
+        <div class="row"><span class="k">相手が近い</span><span class="v">全体が明るい白に光ります</span></div>
+        <div class="row"><span class="k">共通点が2つ以上</span><span class="v">その質問の色も光ります</span></div>
         <div class="row"><span class="k">電源を切る</span><span class="v">ボタンを5秒以上押す</span></div>
         <div class="row"><span class="k">電源を入れる</span><span class="v">ボタンを押す</span></div>
       </div>
@@ -216,11 +196,7 @@ app.addEventListener('click', e => {
 
   if (act === 'start') go('q0');
   else if (act === 'pick') {
-    const i = +t.dataset.i;
-    if (q.type === 'multi') {
-      const sel = Array.isArray(state.answers[q.id]) ? state.answers[q.id] : [];
-      state.answers[q.id] = sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i].slice(0, q.max || 99);
-    } else state.answers[q.id] = i;
+    state.answers[q.id] = +t.dataset.i;
     save(); render();
   }
   else if (act === 'next' || act === 'skip') {
@@ -259,7 +235,7 @@ async function init() {
     app.innerHTML = `<div class="alert err">質問データを読み込めませんでした。通信できる場所で一度ページを開いてください。</div>`;
     return;
   }
-  // ?new … 運営ページの「この端末で回答してもらう」から開いたとき。前の人の回答と予約番号を引き継がない
+  // ?new … 運営ページのリンクから開いたとき。途中まで答えた前の人の内容を引き継がない
   if (new URLSearchParams(location.search).has('new')) {
     state = fresh(data.version); save();
     history.replaceState(null, '', location.pathname);
@@ -267,8 +243,7 @@ async function init() {
   // 送ったあとに開き直したら、回答も予約番号も空にして、最初の画面から始める（送った回答は消えない）
   if (state.sentId) { state = fresh(data.version); save(); }
   if (state.ver !== data.version) { state.answers = {}; state.ver = data.version; save(); }
-  const built = K.buildSlots(data);
-  slots = built.slots; configError = built.error;
+  configError = K.check(data);
   document.title = data.brand;
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -5,41 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f8f4ec">
-<title>こもっち 編集</title>
+<title>こもっち 運営ページ</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=15">
+<link rel="stylesheet" href="theme.css?v=16">
 <style>
-  body { padding-bottom: 48px; }
+  body { padding-bottom: 72px; }
   .top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
   .top-in { max-width: 680px; margin: 0 auto; padding: 14px 16px 0; }
-  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+  .tabs { display: flex; margin-top: 10px; }
   .tabs button {
-    flex: none; background: none; border: 0; padding: 10px 14px; font-weight: 700; font-size: 14px; color: var(--sub);
+    flex: 1; background: none; border: 0; padding: 10px 8px; font-weight: 700; font-size: 15px; color: var(--sub);
     border-bottom: 3px solid transparent; cursor: pointer;
   }
   .tabs button.on { color: var(--primary-text); border-color: var(--primary); }
-  .dirty { font-size: 12px; font-weight: 700; color: var(--warn-text); background: var(--warn-bg); border-radius: 10px; padding: 3px 10px; }
+  .backbar { padding: 10px 0; }
+  .backbar button { width: auto; text-align: left; font-size: 14px; }
+  .dirty { font-size: 12px; font-weight: 700; color: var(--warn-text); background: var(--warn-bg); border: 0; border-radius: 10px; padding: 5px 12px; cursor: pointer; }
   main { max-width: 680px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .foot { max-width: 680px; margin: 24px auto 0; padding: 0 16px; }
+  [hidden] { display: none !important; }
 
-  h2 { font-size: 16px; line-height: 1.5; margin-bottom: 10px; }
+  h2 { font-size: 16px; line-height: 1.5; }
+  h2.group { font-size: 18px; margin: 14px 4px 0; }
   h3 { font-size: 14px; line-height: 1.5; }
-  p.hint { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 6px; }
+  p { line-height: 1.6; }
+  p.hint { font-size: 12px; color: var(--sub); }
   .card { display: flex; flex-direction: column; gap: 10px; }
   label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--sub); }
-  .in, select.in, textarea.in {
+  .in {
     width: 100%; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface);
     padding: 9px 11px; font-size: 15px; font-weight: 400; color: var(--text); outline: none;
   }
   .in:focus { border-color: var(--primary); }
   textarea.in { resize: vertical; line-height: 1.5; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
   .row { display: flex; align-items: center; gap: 8px; }
-  .row.wrap { flex-wrap: wrap; }
-  .grow { flex: 1; min-width: 0; }
   .mini {
     flex: none; min-width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
     cursor: pointer; font-size: 14px; color: var(--sub);
@@ -49,65 +53,53 @@
   .btn.small { width: auto; padding: 10px 18px; font-size: 14px; }
   .btn.ghost { background: var(--surface); color: var(--primary-text); border: 1.5px dashed var(--radio); }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; }
-  .btns .btn { flex: 1 1 140px; width: auto; }
+  .btns .btn { flex: 1 1 auto; width: auto; white-space: nowrap; }
+  .btns .mini { padding: 0 14px; }
+  summary { cursor: pointer; font-weight: 700; font-size: 14px; line-height: 1.6; }
+  details[open] > summary { margin-bottom: 10px; }
+  details .stack { display: flex; flex-direction: column; gap: 10px; }
 
-  .meter { display: flex; gap: 4px; }
-  .meter span { flex: 1; height: 10px; border-radius: 5px; background: var(--track); }
-  .meter span.on { background: var(--accent-grad); }
-  .meter span.over { background: var(--error); }
-  .meter-text { font-size: 13px; font-weight: 700; }
-
-  .qhead { display: flex; align-items: center; gap: 6px; }
-  .qhead b { font-size: 18px; }
-  .choice { display: flex; align-items: center; gap: 6px; }
-  .sw { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #0002; }
-  select.color { width: 74px; flex: none; padding: 9px 6px; }
-  .choice { flex-wrap: wrap; }
-  .choice .grow { flex: 1 1 100%; }
-  @media (min-width: 520px) { .choice { flex-wrap: nowrap; } .choice .grow { flex: 1 1 auto; } }
-  .badge-slot { font-size: 11px; font-weight: 700; color: var(--sub); background: var(--track); border-radius: 8px; padding: 2px 8px; }
-
-  /* LEDリング */
-  .toprow { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 12px; }
-  .toprow .btn { width: 72px; font-size: 18px; }
-  #topNow { display: inline-block; min-width: 2ch; text-align: right; font-size: 22px; font-weight: 700; }
-  #topBox summary { cursor: pointer; font-weight: 700; }
-  .ringwrap { display: flex; justify-content: center; }
-  .ring { width: 100%; max-width: 340px; touch-action: manipulation; }
-  .ring .led { cursor: pointer; }
-  .ring text { font-size: 11px; font-weight: 700; pointer-events: none; }
-  .slots { display: flex; flex-direction: column; gap: 6px; }
-  .slot {
-    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
-    background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px; padding: 9px 12px; font-size: 14px;
+  /* 質問の一覧。押した質問だけが開く */
+  .qlist { display: flex; flex-direction: column; margin: 0 -8px; }
+  .qline {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px; text-align: left; cursor: pointer;
+    background: none; border: 0; border-top: 1px solid var(--track); font-size: 15px; line-height: 1.5;
   }
-  .slot.on { border: 2px solid var(--primary); background: var(--primary-tint); padding: 8.5px 11.5px; }
-  .slot .cnt { margin-left: auto; font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .qitem:first-child .qline { border-top: 0; }
+  .qline .num { flex: none; width: 34px; font-size: 13px; font-weight: 700; color: var(--sub); }
+  .qline .t { flex: 1; min-width: 0; font-weight: 700; }
+  .qline .cnt { flex: none; font-size: 12px; color: var(--sub); }
+  .sw { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+  .qedit { display: flex; flex-direction: column; gap: 10px; margin: 0 8px 14px; padding: 14px; border-radius: 14px; background: var(--bg); }
+  .choice { display: flex; align-items: center; gap: 6px; }
+  .choice .in { flex: 1; min-width: 0; }
 
   /* 集まった回答 */
   .people { display: flex; flex-direction: column; gap: 8px; }
   .person { display: flex; align-items: center; gap: 12px; min-height: 62px; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 12px; }
-  .person b { font-size: 17px; }
+  .person b { font-size: 17px; overflow-wrap: anywhere; }
   .person .old { display: block; font-size: 12px; font-weight: 700; color: var(--error); }
-  .person .wrote { margin-left: auto; text-align: right; font-size: 12px; line-height: 1.6; color: var(--sub); }
+  .person .wrote { margin-left: auto; text-align: right; font-size: 12px; color: var(--sub); }
   .person .btn { margin-left: auto; flex: none; }
-  a.btn { display: block; text-align: center; text-decoration: none; }
 
-  .qr { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-  .qrbox { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .qrbox { align-items: center; text-align: center; }
   .qrbox .code { background: #fff; padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
-  .qrbox .url { font-size: 11px; color: var(--sub); word-break: break-all; }
+  .qrbox a, .qrbox .url { font-size: 13px; color: var(--primary-text); word-break: break-all; line-height: 1.6; }
 
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+  .toprow { display: flex; align-items: center; justify-content: center; gap: 20px; }
+  .toprow .btn { width: 72px; font-size: 18px; }
+  #topNow { display: inline-block; min-width: 2ch; text-align: right; font-size: 22px; font-weight: 700; }
+
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; line-height: 1.5; }
   .kv > span:nth-child(odd) { color: var(--sub); }
   .yes { color: #1a8f3c; font-weight: 700; } .no { color: var(--sub); }
-  table.peers { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.peers { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
   table.peers th, table.peers td { border-bottom: 1px solid #eee; padding: 6px 4px; text-align: left; vertical-align: top; }
   table.peers th { color: var(--sub); font-weight: 400; }
   .ansform { display: flex; flex-direction: column; gap: 8px; }
-  .ansform .qa { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-  .ansform .checks { display: flex; flex-wrap: wrap; gap: 6px 12px; }
-  .status { font-size: 13px; color: var(--sub); min-height: 20px; }
+  .ansform label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .status { font-size: 13px; color: var(--sub); }
+  .status:empty { display: none; }
   .status.err { color: var(--error); font-weight: 700; }
   .status.ok { color: #1a8f3c; font-weight: 700; }
   .toast {
@@ -116,37 +108,37 @@
     background: #3a3631; color: #fff; border-radius: 14px; padding: 12px 14px 12px 18px; font-size: 14px;
     box-shadow: 0 6px 20px #0003;
   }
-  .toast[hidden] { display: none; }
   .toast span { flex: 1; }
   .toast button { flex: none; background: none; border: 0; color: #fbc145; font-weight: 700; font-size: 14px; padding: 6px 8px; cursor: pointer; }
-  code { font-size: 12px; background: var(--track); border-radius: 4px; padding: 1px 4px; }
 </style>
 </head>
 <body>
 <header class="top"><div class="top-in">
   <div class="top-row">
     <p class="brand" id="brand"></p>
-    <span class="dirty" id="dirty" hidden>未公開の変更あり</span>
+    <button class="dirty" id="dirty" data-go="publish" hidden>未公開の変更あり</button>
   </div>
   <nav class="tabs" id="tabs">
     <button data-tab="q">質問</button>
-    <button data-tab="led">LED</button>
-    <button data-tab="ans">回答</button>
-    <button data-tab="pub">公開</button>
-    <button data-tab="qr">QR</button>
-    <button data-tab="dbg">バッジ診断</button>
+    <button data-tab="write">書き込み</button>
+    <button data-tab="erase">消去</button>
   </nav>
+  <div class="backbar" id="backbar" hidden><button class="link" data-tab="q">← 運営ページに戻る</button></div>
 </div></header>
 <main id="main"></main>
+<footer class="foot" id="foot"><button class="link" data-tab="tune">調整（組み立て・試験用）</button></footer>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="komocchi.js?v=15"></script>
+<script src="komocchi.js?v=16"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // =====================================================================
-// こもっち 編集ページ（本サイトからはリンクしていない。このURLかQRからだけ開ける）
-// ・質問を編集 → 「公開」でGitHubの questions.json を書き換える
-// ・下書きはこの端末に自動保存
+// こもっち 運営ページ（回答ページからはリンクしていない。このURLかQRからだけ開ける）
+//   質問   … 前日まで。質問を編集して公開する。回答ページのURLとQR
+//   書き込み … 開場前と受付。集まった回答を1台ずつ書き込む
+//   消去   … 閉会後。こもっちの登録と、集めた回答を消す
+//   調整   … 組み立てと試験のとき。ページの一番下のリンクから開く
+// 質問の下書きは、この端末に自動で保存する
 // =====================================================================
 const $ = id => document.getElementById(id);
 const esc = K.esc;
@@ -156,21 +148,17 @@ const main = $('main');
 let live = null;          // 公開中の questions.json
 let draft = null;         // 編集中
 let tab = 'q';
-let activeSlot = 0;
-let orderChanged = false; // 選択肢の並び・数を変えた（登録済みバッジは登録し直しが必要）
+let openQ = -1;           // 開いている質問（-1=すべて閉じている）
+let orderChanged = false; // 質問や選択肢の並び・数を変えた（書き込み済みのこもっちは書き直しが必要）
 
 const clone = o => JSON.parse(JSON.stringify(o));
 const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
 const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-// 公開用のJSONに整える
+// 公開用のJSONに整える。色とLEDは、読み込むときに質問の順番から決まるので入れない
 function serialize(d) {
   const out = clone(d);
-  out.questions.forEach(q => {
-    q.title = q.title.filter(t => t.trim() !== '');
-    if (q.type !== 'multi') { delete q.max; delete q.summary; }
-    q.choices.forEach(c => { if (!c.leds || !c.leds.length) delete c.leds; delete c.color; });
-  });
+  out.questions.forEach(q => { q.title = q.title.filter(t => t.trim() !== ''); delete q.color; delete q.leds; });
   return out;
 }
 // 削除などの直後に「元に戻す」を出す（確認ダイアログは端末によって出ないことがあるため使わない）
@@ -184,193 +172,87 @@ function toast(msg, canUndo = false) {
   toastTimer = setTimeout(() => { el.hidden = true; }, canUndo ? 8000 : 4000);
 }
 const isDirty = () => JSON.stringify(serialize(draft)) !== JSON.stringify(serialize(live));
-function touch(structural) {
+function touch(redraw) {
   saveJSON(DRAFT, { base: live.version, data: draft, orderChanged });
+  if (redraw) return render();
   $('dirty').hidden = !isDirty();
-  if (structural) render();
+  if ($('pubBox')) { $('pubBox').innerHTML = publishBody(); }
 }
 
-// ---------- 枠（バッジ側の12枠） ----------
-function slotInfo() {
-  const { slots, error } = K.buildSlots(draft);
-  return { slots, error, items: slots.map(s => {
-    const q = draft.questions[s.qi];
-    const c = s.ci != null ? q.choices[s.ci] : null;
-    return {
-      ...s,
-      name: `Q${s.qi + 1} ` + (c ? c.label : (q.title.join('') || '(無題)')),
-      color: q.color || 7,
-      get leds() { return (c ? c.leds : q.leds) || []; },
-      set leds(v) { if (c) c.leds = v; else { q.leds = v; q.choices.forEach(x => delete x.leds); } },
-    };
-  }) };
-}
+const noBluetooth = () => K.hasBluetooth() ? '' : '<div class="alert">このブラウザはBluetoothに対応していません。AndroidのスマートフォンかパソコンのChromeで開いてください。</div>';
 
-function colorSelect(qi, value, field = 'qcolor') {
-  return `<select class="in color" ${qi >= 0 ? `data-q="${qi}"` : ''} data-f="${field}">${Object.entries(K.PALETTE)
-    .map(([n, p]) => `<option value="${n}" ${+n === +value ? 'selected' : ''}>${p.name}</option>`).join('')}</select>`;
-}
-
-// ================= 質問タブ =================
-function tabQuestions() {
-  const { slots, error } = K.buildSlots(draft);
-  const used = slots.length;
-  const meter = Array.from({ length: Math.max(K.NQ, used) }, (_, i) =>
-    `<span class="${i < used ? (i >= K.NQ ? 'over' : 'on') : ''}"></span>`).join('');
-
-  const qs = draft.questions.map((q, qi) => {
-    const isMulti = q.type === 'multi';
-    const choices = q.choices.map((c, ci) => `
-      <div class="choice">
-        <input class="in grow" data-q="${qi}" data-c="${ci}" data-f="clabel" value="${esc(c.label)}" placeholder="選択肢">
-        <button class="mini" data-a="cUp" data-q="${qi}" data-c="${ci}" ${ci === 0 ? 'disabled' : ''} aria-label="上へ">↑</button>
-        <button class="mini del" data-a="cDel" data-q="${qi}" data-c="${ci}" aria-label="削除">×</button>
-      </div>`).join('');
-    return `<section class="card">
-      <div class="qhead">
-        <b>Q${qi + 1}</b>
-        <span class="badge-slot">枠 ${isMulti ? q.choices.length : 1} 個</span>
-        <span class="grow"></span>
-        <button class="mini" data-a="qUp" data-q="${qi}" ${qi === 0 ? 'disabled' : ''} aria-label="上へ">↑</button>
-        <button class="mini" data-a="qDown" data-q="${qi}" ${qi === draft.questions.length - 1 ? 'disabled' : ''} aria-label="下へ">↓</button>
-        <button class="mini del" data-a="qDel" data-q="${qi}" aria-label="削除">×</button>
-      </div>
-      <div class="grid2">
-        <label class="f">答え方
-          <select class="in" data-q="${qi}" data-f="type">
-            <option value="single" ${!isMulti ? 'selected' : ''}>1つだけ選ぶ</option>
-            <option value="multi" ${isMulti ? 'selected' : ''}>いくつでも選ぶ</option>
-          </select></label>
-        <label class="f">光の色（②で使う）
-          <div class="choice"><span class="sw" style="background:${K.PALETTE[q.color || 7].hex}"></span>${colorSelect(qi, q.color || 7)}</div></label>
-      </div>
-      ${isMulti ? `<label class="f">選べる上限<input class="in" type="number" min="1" max="${q.choices.length}" data-q="${qi}" data-f="max" value="${q.max || q.choices.length}"></label>` : ''}
+// ================= 質問 =================
+function questionItem(q, qi) {
+  const n = draft.questions.length, open = qi === openQ;
+  const line = `<button class="qline" data-a="qOpen" data-q="${qi}" aria-expanded="${open}">
+      <span class="num">Q${qi + 1}</span>
+      <span class="sw" style="background:${K.PALETTE[q.color].hex}" role="img" aria-label="光る色は${K.PALETTE[q.color].name}"></span>
+      <span class="t">${esc(q.title.join('') || '（質問文なし）')}</span>
+      <span class="cnt">${q.choices.length}択 ${open ? '▲' : '▼'}</span>
+    </button>`;
+  if (!open) return `<div class="qitem">${line}</div>`;
+  return `<div class="qitem">${line}<div class="qedit">
       <label class="f">質問文（改行で2行に分かれます）
         <textarea class="in" rows="2" data-q="${qi}" data-f="title">${esc(q.title.join('\n'))}</textarea></label>
       <label class="f">補足<input class="in" data-q="${qi}" data-f="hint" value="${esc(q.hint)}"></label>
-      ${isMulti ? `<div class="grid2">
-        <label class="f">完了画面の項目名<input class="in" data-q="${qi}" data-f="sumLabel" value="${esc(q.summary ? q.summary.label : '')}" placeholder="例：アーティスト"></label>
-        <label class="f">単位<input class="in" data-q="${qi}" data-f="sumUnit" value="${esc(q.summary ? q.summary.unit : '')}" placeholder="例：組"></label>
-      </div>` : ''}
-      <h3>選択肢</h3>
-      ${choices}
-      <button class="btn ghost small" data-a="cAdd" data-q="${qi}" ${!isMulti && q.choices.length >= 15 ? 'disabled' : ''}>＋ 選択肢を追加</button>
-      ${isMulti ? '<p class="hint">「いくつでも選ぶ」は、選択肢1つにつきバッジの枠を1つ使います。</p>' : ''}
-    </section>`;
-  }).join('');
-
-  return `
-    ${orderChanged ? `<div class="alert">選択肢の並び・数を変えました。すでに登録済みのバッジは、公開後に登録し直すまで正しく照合されません。</div>` : ''}
-    <section class="card">
-      <h2>バッジの枠</h2>
-      <div class="meter">${meter}</div>
-      <p class="meter-text">${used} / ${K.NQ} 枠を使用</p>
-      ${error ? `<div class="alert err">${esc(error)}</div>` : ''}
-      <p class="hint">バッジが照合できるのは最大${K.NQ}枠（質問は最大${K.NQ}問）。「1つだけ選ぶ」質問は1枠、「いくつでも選ぶ」質問は選択肢の数だけ枠を使います。</p>
-    </section>
-    <section class="card">
-      <h2>表示の設定</h2>
-      <label class="f">一致したときの光り方
-        <select class="in" data-f="dMode">
-          <option value="count" ${draft.display.mode === 'count' ? 'selected' : ''}>① 一致した数だけ光る（1色）</option>
-          <option value="color" ${draft.display.mode !== 'count' ? 'selected' : ''}>② 質問ごとの色で光る</option>
-        </select></label>
-      ${draft.display.mode === 'count' ? `
-      <label class="f">①の光の色
-        <div class="choice"><span class="sw" style="background:${K.PALETTE[draft.display.countColor || 7].hex}"></span>${colorSelect(-1, draft.display.countColor || 7, 'dColor')}</div></label>
-      <p class="hint">リングを枠の数（今は ${used} 個）で区切り、0番から一致した数の区画が点きます。共通点が0個のときも、1個と同じ光り方をします。</p>` : `
-      <p class="hint">一致した質問の区画が、その質問の色で点きます。色と区画は各質問の「光の色」と「LED」タブで決めます。共通点が0個と1個のときの光り方は未決定で、今は待機中の弱い光のままです。</p>`}
-      <p class="hint">ここを変えたら、公開したあとバッジに登録し直すと反映されます（書き込み直しは不要）。</p>
-    </section>
-    <section class="card">
-      <h2>基本</h2>
-      <label class="f">イベント名（トップに表示）<input class="in" data-f="event" value="${esc(draft.event)}"></label>
-      <div class="grid2">
-        <label class="f">ダイアログで選ぶ名前（案内文）<input class="in" data-f="devLabel" value="${esc(draft.device.label)}"></label>
-        <label class="f">バッジ名の先頭（カンマ区切り）<input class="in" data-f="devPrefixes" value="${esc(draft.device.prefixes.join(', '))}"></label>
-      </div>
-      <p class="hint">「バッジ名の先頭」はファームの <code>NAME_HEAD</code> と合わせます。例：<code>KOMOCCHI-01</code> なら <code>KOMOCCHI</code></p>
-      <label class="f">イベントID（同じIDのバッジ同士だけ照合）<input class="in" data-f="eventId" value="${esc(draft.eventId)}"></label>
-      <p class="hint">イベントごとに別のIDにすると、隣の会場や別のイベントのバッジとは反応しません。変えたら、バッジは登録し直しが必要です。（バッジに送る値：<code>${K.eventHash(draft.eventId)}</code>）</p>
-    </section>
-    <section class="card">
-      <h2>照合の設定</h2>
-      <div class="grid2">
-        <label class="f">照合が始まる電波（dBm）<input class="in" type="number" data-f="mNear" value="${draft.match.near}"></label>
-        <label class="f">照合が切れる電波（dBm）<input class="in" type="number" data-f="mExit" value="${draft.match.exit}"></label>
-        <label class="f">明るさ（5〜255）<input class="in" type="number" min="5" max="255" data-f="mBright" value="${draft.match.brightness}"></label>
-      </div>
-      <p class="hint">照合するのは、互いに最も近い1人だけです（1対1）。電波は0に近いほど近距離です。「照合が切れる」は「始まる」より小さくします。値は「バッジ診断」タブの電波の数字を見ながら、会場に合わせて決めてください。</p>
-    </section>
-    ${qs}
-    <button class="btn ghost" data-a="qAdd">＋ 質問を追加</button>`;
-}
-
-// ================= LEDタブ =================
-function ringSVG(items) {
-  const owner = new Array(K.LED_NUM).fill(-1);
-  items.forEach((it, si) => it.leds.forEach(n => { if (n >= 0 && n < K.LED_NUM) owner[n] = si; }));
-  const leds = Array.from({ length: K.LED_NUM }, (_, i) => {
-    const [x, y] = K.ledXY(draft.ring, i, 118, 150, 150);
-    const o = owner[i];
-    const fill = o >= 0 ? K.PALETTE[items[o].color].hex : '#f1ece3';
-    const act = o === activeSlot;
-    const dark = o >= 0 && [7, 4, 6, 2].includes(+items[o].color);
-    return `<g class="led" data-led="${i}" role="button" aria-label="LED ${i}">
-      <circle cx="${x}" cy="${y}" r="15" fill="${fill}" stroke="${act ? '#3a3631' : (i === 0 ? '#ff3b3b' : '#d6cfc2')}" stroke-width="${act ? 3 : 1.5}"/>
-      <text x="${x}" y="${y + 4}" text-anchor="middle" fill="${o >= 0 && !dark ? '#fff' : '#6f685d'}">${i}</text></g>`;
-  }).join('');
-  return `<svg class="ring" viewBox="0 0 300 300">
-    <circle cx="150" cy="150" r="140" fill="#2b2824"/>
-    <circle cx="150" cy="150" r="96" fill="#f8f4ec"/>
-    <g transform="translate(108 120) scale(.42)">${K.logoSVG().replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</g>
-    ${leds}</svg>`;
-}
-
-function tabLed() {
-  const { items, error } = slotInfo();
-  if (activeSlot >= items.length) activeSlot = 0;
-  const used = new Set(items.flatMap(it => it.leds));
-  const free = K.LED_NUM - used.size;
-  return `
-    ${error ? `<div class="alert err">${esc(error)}（質問タブで枠を減らしてください）</div>` : ''}
-    ${draft.display.mode === 'count' ? '<div class="alert">今は「① 一致した数だけ光る」です。①では0番から一致した数の区画が点くので、ここの割り当ては使いません（②に切り替えたときに使います）。</div>' : ''}
-    <section class="card">
-      <h2>一致したときに光る場所</h2>
-      <p class="hint">下のリストで枠を選んでから、リングのLEDをタップして割り当てます。もう一度タップすると外れます。リングは「全部一致したとき」の光り方です。</p>
-      <div class="ringwrap">${ringSVG(items)}</div>
-      <p class="meter-text" style="text-align:center">${free ? `未使用のLED：${free} 個` : '24個すべて使っています'}</p>
+      <h3>選択肢（1つだけ選ぶ）</h3>
+      ${q.choices.map((c, ci) => `<div class="choice">
+        <input class="in" data-q="${qi}" data-c="${ci}" data-f="clabel" value="${esc(c.label)}" placeholder="選択肢" aria-label="選択肢${ci + 1}">
+        <button class="mini" data-a="cUp" data-q="${qi}" data-c="${ci}" ${ci === 0 ? 'disabled' : ''} aria-label="選択肢を上へ">↑</button>
+        <button class="mini del" data-a="cDel" data-q="${qi}" data-c="${ci}" aria-label="選択肢を削除">×</button>
+      </div>`).join('')}
+      <button class="btn ghost small" data-a="cAdd" data-q="${qi}" ${q.choices.length >= K.NC ? 'disabled' : ''}>＋ 選択肢を追加</button>
       <div class="btns">
-        <button class="btn small" data-a="auto">24個を均等に割り当て</button>
-        <button class="btn secondary small" data-a="clearLeds">すべて外す</button>
+        <button class="mini" data-a="qUp" data-q="${qi}" ${qi === 0 ? 'disabled' : ''}>↑ 前へ</button>
+        <button class="mini" data-a="qDown" data-q="${qi}" ${qi === n - 1 ? 'disabled' : ''}>↓ 後ろへ</button>
+        <button class="mini del" data-a="qDel" data-q="${qi}">この質問を削除</button>
       </div>
+    </div></div>`;
+}
+function publishBody() {
+  const error = K.check(draft), dirty = isDirty();
+  return `
+    <h2>公開</h2>
+    <p>${!dirty ? '回答ページには、今の内容が出ています。' : '変えた内容は、まだ回答ページに出ていません。公開すると、今までに集まった回答は書き込めなくなります。' +
+      (orderChanged ? '書き込み済みのこもっちも、回答を書き直すまで正しく照合できません。' : '')}</p>
+    ${error ? `<div class="alert err">${esc(error)}。このままでは公開できません。</div>` : ''}
+    ${dirty && !getToken() ? '<div class="alert">この端末では、まだ公開できません。<button class="link" data-tab="tune">「調整」で公開用のトークンを入れる</button></div>' : ''}
+    <div class="btns">
+      <button class="btn small" data-a="publish" ${!dirty || error || !getToken() ? 'disabled' : ''}>公開する</button>
+      <button class="btn secondary small" data-a="revert" ${dirty ? '' : 'disabled'}>公開中の内容に戻す</button>
+    </div>
+    <p class="status" id="pubStatus" role="status"></p>`;
+}
+function tabQuestions() {
+  const n = draft.questions.length;
+  return `
+    <section class="card">
+      <label class="f">イベント名（回答ページの最初の画面に出ます）<input class="in" data-f="event" value="${esc(draft.event)}"></label>
     </section>
     <section class="card">
-      <h2>枠</h2>
-      <div class="slots">${items.map((it, si) => `
-        <button class="slot ${si === activeSlot ? 'on' : ''}" data-a="slot" data-s="${si}">
-          <span class="sw" style="background:${K.PALETTE[it.color].hex}"></span>
-          <span>${esc(it.name)}</span><span class="cnt">${it.leds.length} 個</span>
-        </button>`).join('')}</div>
-      <p class="hint">「1つだけ選ぶ」質問は、どの選択肢で一致しても、その質問の場所が同じ色で光ります。</p>
+      <h2>質問 ${n}問（最大${K.NQ}問）</h2>
+      <div class="qlist">${draft.questions.map(questionItem).join('')}</div>
+      <button class="btn ghost small" data-a="qAdd" ${n >= K.NQ ? 'disabled' : ''}>＋ 質問を追加</button>
+      <p class="hint">丸は、その質問が共通したときに光る色です。色と光る場所は、質問の順番で決まります。</p>
     </section>
-    <section class="card">
-      <h2>画面の絵の向き</h2>
-      <p class="hint">ここで変わるのは、このページのリングの絵だけです。こもっちの光り始める位置は、「バッジ診断」タブの「0番の位置」で変えます。</p>
-      <div class="grid2">
-        <label class="f">絵の0番の位置
-          <select class="in" data-f="startAngle">${[[0, '上（12時）'], [90, '右（3時）'], [180, '下（6時）'], [270, '左（9時）']]
-            .map(([v, l]) => `<option value="${v}" ${+draft.ring.startAngle === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="f">絵の回る向き
-          <select class="in" data-f="clockwise">
-            <option value="1" ${draft.ring.clockwise ? 'selected' : ''}>時計回り</option>
-            <option value="0" ${!draft.ring.clockwise ? 'selected' : ''}>反時計回り</option>
-          </select></label>
-      </div>
+    <section class="card" id="pubBox">${publishBody()}</section>
+    <section class="card qrbox">
+      <h2>回答ページ</h2>
+      <div class="code" id="qrSite"></div>
+      <a id="urlSite" href="./?new" target="_blank" rel="noopener"></a>
+      <button class="btn small" data-a="qrSave" data-t="qrSite" data-n="komocchi-site">QRコードの画像を保存</button>
+      <p class="hint">参加者全員に、同じURLを送ります。</p>
     </section>`;
 }
+function drawQR(id, text) {
+  const box = $(id);
+  if (!box) return;
+  box.innerHTML = '';
+  if (window.QRCode) new QRCode(box, { text, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+  else box.textContent = 'QRコードの部品を読み込めませんでした（通信を確認してください）';
+}
 
-// ================= 公開タブ =================
+// ================= 公開先とトークン =================
 function ghDefaults() {
   const g = loadJSON(GH, {});
   const host = location.hostname;
@@ -447,12 +329,12 @@ function tabPublish() {
     </section>`;
 }
 
-// ================= 回答タブ =================
-// 回答ページが送った回答を予約番号の順に並べ、1台ずつバッジへ書き込む（公開中の質問で書き込む）
+// ================= 書き込み =================
+// 回答ページが送った回答を予約番号の順に並べ、1台ずつこもっちへ書き込む（公開中の質問で書き込む）
 let writing = false;
 const isOld = it => it.ver !== live.version;
 
-function tabAnswers() {
+function tabWrite() {
   const items = K.listLoad().items.slice().sort((a, b) => a.id.localeCompare(b.id, 'ja', { numeric: true }));
   const left = items.filter(it => !it.badge || it.resent).length;
   const rows = items.map(it => {
@@ -465,204 +347,233 @@ function tabAnswers() {
     </div>`;
   }).join('');
   return `
-    ${!K.hasBluetooth() ? '<div class="alert">このブラウザはBluetoothに対応していません（AndroidのChromeで開いてください）</div>' : ''}
+    ${noBluetooth()}
     <section class="card">
       <h2>${items.length ? `回答${items.length}人、残り${left}人` : '回答はまだありません'}</h2>
-      ${items.length ? `<div class="people">${rows}</div>` : ''}
+      <p class="hint">${items.length ? '「書き込む」を押して、まだ書き込んでいないこもっちを選びます。書き込みが終わると、リングを白い光が一周します。' : '回答ページから送られた回答が、予約番号の順に並びます。'}</p>
       <p class="status" id="aStatus" role="status"></p>
-      <p class="hint" style="margin-top:0">「書き込む」を押すと、バッジを選ぶ画面が開きます。まだ書き込んでいないこもっちを選びます。書き込みが終わると、リングを白い光が一周し、どの予約番号をどのこもっちに入れたかが一覧に残ります。</p>
+      ${items.length ? `<div class="people">${rows}</div>` : ''}
       <button class="btn secondary small" data-a="aReload">一覧を読み込み直す</button>
-    </section>
-    <section class="card">
-      <h2>まだ答えていない人</h2>
-      <a class="btn small" href="./?new" target="_blank" rel="noopener">この端末で回答してもらう</a>
-      <p class="hint" style="margin-top:0">前の人の回答を引き継がずに、回答ページが開きます。</p>
-    </section>
-    <section class="card">
-      <h2>閉会後</h2>
-      <button class="btn secondary small" data-a="aClear" ${items.length && !writing ? '' : 'disabled'}>集めた回答をすべて消す</button>
-      <p class="hint" style="margin-top:0">バッジの登録は消えません。「バッジ診断」タブで1台ずつ消します。</p>
     </section>`;
 }
-function aStatus(text, cls = '') { const el = $('aStatus'); if (el) { el.textContent = text; el.className = 'status ' + cls; } }
-function refreshAnswers() { if (tab === 'ans' && !writing) render(); }
+function say(id, text, cls = '') { const el = $(id); if (el) { el.textContent = text; el.className = 'status ' + cls; } }
+function refreshAnswers() { if ((tab === 'write' || tab === 'erase') && !writing) render(); }
+
+// 1台につないで1つだけ送り、切断する（書き込みと消去で使う）
+async function once(data, job) {
+  if (badge) badge.disconnect();           // 調整でつないだままのこもっちがあれば切る
+  let target = null;
+  try { target = await K.connectBadge(data); return await job(target); }
+  finally { target && target.disconnect(); }
+}
 
 async function writeAnswer(id) {
   const it = K.listFind(id);
   if (!it) return refreshAnswers();
-  const { slots, error } = K.buildSlots(live);
-  if (error) return aStatus(error, 'err');
-  if (badge) badge.disconnect();           // 診断タブでつないだままのバッジがあれば切る
-  writing = true; render(); aStatus('まだ書き込んでいないこもっちを選んでください…');
-  let target = null, text, cls = 'ok';
+  const error = K.check(live);
+  if (error) return say('aStatus', error, 'err');
+  writing = true; render(); say('aStatus', 'まだ書き込んでいないこもっちを選んでください…');
+  let text, cls = 'ok';
   try {
-    target = await K.connectBadge(live);
-    if (target.no === 0) throw new Error('no-number');   // 番号がないと、一覧でどの1台か分からない
-    aStatus('書き込み中…');
-    const res = await target.send(K.encodeConfig(live, slots, it.answers));
-    if (res !== 'OK') throw new Error('badge:' + res);
-    const before = K.listWritten(target.name, id);
-    text = `✓ ${id} の回答を ${target.name} に書き込みました` + (before ? `。前に入っていた ${before} は、別のこもっちに書き込んでください` : '');
+    text = await once(live, async target => {
+      if (target.no === 0) throw new Error('no-number');   // 番号がないと、一覧でどの1台か分からない
+      say('aStatus', '書き込み中…');
+      const res = await target.send(K.encodeConfig(live, it.answers));
+      if (res !== 'OK') throw new Error('badge:' + res);
+      const before = K.listWritten(target.name, id);
+      return `✓ ${id} の回答を ${target.name} に書き込みました` + (before ? `。前に入っていた ${before} は、別のこもっちに書き込んでください` : '');
+    });
   } catch (err) { console.error(err); text = K.bleError(err); cls = 'err'; }
-  finally { target && target.disconnect(); writing = false; }
-  if (tab === 'ans') { render(); aStatus(text, cls); } else toast(text);
+  writing = false;
+  if (tab === 'write') { render(); say('aStatus', text, cls); } else toast(text);
 }
 
-// ================= QRタブ =================
-function tabQR() {
+// ================= 消去 =================
+function tabErase() {
+  const n = K.listLoad().items.length;
   return `
-    <div class="qr">
-      <section class="card qrbox">
-        <h2>来場者用（本サイト）</h2>
-        <div class="code" id="qrSite"></div>
-        <p class="url" id="urlSite"></p>
-        <button class="btn small" data-a="qrSave" data-t="qrSite" data-n="komocchi-site">画像を保存</button>
-      </section>
-      <section class="card qrbox">
-        <h2>スタッフ用（この編集ページ）</h2>
-        <div class="code" id="qrAdmin"></div>
-        <p class="url" id="urlAdmin"></p>
-        <button class="btn secondary small" data-a="qrSave" data-t="qrAdmin" data-n="komocchi-admin">画像を保存</button>
-        <p class="hint">来場者に見せないでください。URLを変えたいときは、このファイル名を変えるだけでOKです。</p>
-      </section>
-    </div>`;
+    ${noBluetooth()}
+    <section class="card">
+      <h2>こもっちの登録を消す</h2>
+      <p class="hint">回収したこもっちを1台ずつ選んで、書き込んだ回答を消します。消し終わると、リングを白い光が一周します。</p>
+      <button class="btn small" data-a="eBadge" ${writing || !K.hasBluetooth() ? 'disabled' : ''}>こもっちを選んで消す</button>
+      <p class="status" id="eStatus" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>集めた回答を消す</h2>
+      <p class="hint">${n ? `今は${n}人分の回答があります。` : '回答はありません。'}ここで消しても、こもっちに書き込んだ登録は消えません。</p>
+      <button class="btn secondary small" data-a="aClear" ${n && !writing ? '' : 'disabled'}>集めた回答をすべて消す</button>
+    </section>`;
 }
-function drawQRs() {
-  const site = new URL('./', location.href).href;
-  const admin = location.href.split('#')[0].split('?')[0];
-  const make = (id, text) => {
-    $(id).innerHTML = '';
-    if (window.QRCode) new QRCode($(id), { text, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
-    else $(id).textContent = 'QRの部品を読み込めませんでした（通信を確認）';
-  };
-  make('qrSite', site); make('qrAdmin', admin);
-  $('urlSite').textContent = site; $('urlAdmin').textContent = admin;
+async function eraseBadge() {
+  writing = true; render(); say('eStatus', '登録を消すこもっちを選んでください…');
+  let text, cls = 'ok';
+  try {
+    text = await once(live, async target => {
+      const res = await target.send('clear');
+      if (res !== 'RESET') throw new Error('badge:' + res);
+      K.listWritten(target.name, '');
+      return `✓ ${target.name || 'こもっち'} の登録を消しました`;
+    });
+  } catch (err) { console.error(err); text = K.bleError(err); cls = 'err'; }
+  writing = false;
+  if (tab === 'erase') { render(); say('eStatus', text, cls); } else toast(text);
 }
 
-// ================= バッジ診断タブ（テストプログラムの機能） =================
+// ================= 調整 =================
 let badge = null, pollTimer = null, polling = false;
 let byeMsg = '';   // 切断されたときに出す文（番号の設定のあとだけ使う）
 let testAnswers = {}, simAnswers = {};
 
 function answerForm(prefix, answers) {
-  return `<div class="ansform">${draft.questions.map((q, qi) => {
-    const a = answers[q.id];
-    if (q.type === 'multi') return `<div class="qa"><b>Q${qi + 1}. ${esc(q.title.join(''))}</b><div class="checks">${q.choices.map((c, ci) =>
-      `<label><input type="checkbox" data-form="${prefix}" data-q="${qi}" data-c="${ci}" ${Array.isArray(a) && a.includes(ci) ? 'checked' : ''}> ${esc(c.label)}</label>`).join('')}</div></div>`;
-    return `<label class="qa"><b>Q${qi + 1}. ${esc(q.title.join(''))}</b>
+  return `<div class="ansform">${draft.questions.map((q, qi) => `<label><b>Q${qi + 1}. ${esc(q.title.join(''))}</b>
       <select class="in" data-form="${prefix}" data-q="${qi}"><option value="">答えない</option>${q.choices.map((c, ci) =>
-      `<option value="${ci}" ${a === ci ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>`;
-  }).join('')}</div>`;
+      `<option value="${ci}" ${answers[q.id] === ci ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>`).join('')}</div>`;
 }
 function readForm(prefix) {
   const out = {};
-  document.querySelectorAll(`[data-form="${prefix}"]`).forEach(el => {
-    const q = draft.questions[+el.dataset.q];
-    if (el.type === 'checkbox') { out[q.id] = out[q.id] || []; if (el.checked) out[q.id].push(+el.dataset.c); }
-    else if (el.value !== '') out[q.id] = +el.value;
-  });
+  document.querySelectorAll(`[data-form="${prefix}"]`).forEach(el => { if (el.value !== '') out[draft.questions[+el.dataset.q].id] = +el.value; });
   return out;
 }
+function keepForms() { if (document.querySelector('[data-form]')) { testAnswers = readForm('test'); simAnswers = readForm('sim'); } }
 function answersText(hex) {
-  const { slots } = K.buildSlots(draft);
-  const a = K.decodeAnswers(draft, slots, 'a=' + hex);
+  const a = K.decodeAnswers(draft, 'a=' + hex);
   if (!a) return '?';
-  const parts = draft.questions.map((q, qi) => {
-    const v = a[q.id];
-    const t = Array.isArray(v) ? v.map(i => q.choices[i].label).join('・') : (typeof v === 'number' ? q.choices[v].label : '');
-    return `Q${qi + 1}:${t || '−'}`;
-  });
-  return parts.join(' / ');
+  const parts = draft.questions.filter(q => a[q.id] != null).map(q => `Q${draft.questions.indexOf(q) + 1}:${q.choices[a[q.id]].label}`);
+  return parts.join(' / ') || 'なし';
 }
 function matchText(mine, theirs) {
-  const { slots } = K.buildSlots(draft);
-  const hits = [];
-  slots.forEach((s, i) => {
-    const a = parseInt(mine[i] || '0', 16), b = parseInt(theirs[i] || '0', 16);
-    if (!a || a !== b) return;
-    const q = draft.questions[s.qi];
-    hits.push(`Q${s.qi + 1}(${s.ci != null ? q.choices[s.ci].label : (q.choices[a - 1] || {}).label || '#' + a})`);
-  });
-  return hits.length ? hits.join(', ') : 'なし';
+  const a = K.decodeAnswers(draft, 'a=' + mine) || {}, b = K.decodeAnswers(draft, 'a=' + theirs) || {};
+  const hits = draft.questions.filter(q => a[q.id] != null && a[q.id] === b[q.id]).map(q => `Q${draft.questions.indexOf(q) + 1}`);
+  return hits.length ? `${hits.length}個（${hits.join('、')}）` : '0個';
 }
 
-function tabDebug() {
-  const connected = !!badge;
+function tabTune() {
+  const on = !!badge, off = on ? '' : 'disabled';
+  const g = ghDefaults(), m = draft.match;
   return `
-    ${!K.hasBluetooth() ? '<div class="alert">このブラウザはBluetoothに対応していません（AndroidのChromeで開いてください）</div>' : ''}
+    ${noBluetooth()}
+    <h2 class="group">こもっち1台ごと</h2>
     <section class="card">
-      <h2>バッジに接続</h2>
+      <h2>接続</h2>
       <div class="btns">
-        <button class="btn small" data-a="dConnect" ${connected || !K.hasBluetooth() ? 'disabled' : ''}>接続</button>
-        <button class="btn secondary small" data-a="dDisconnect" ${connected ? '' : 'disabled'}>切断</button>
+        <button class="btn small" data-a="dConnect" ${on || !K.hasBluetooth() ? 'disabled' : ''}>接続</button>
+        <button class="btn secondary small" data-a="dDisconnect" ${off}>切断</button>
       </div>
-      <p class="status" id="dStatus">${connected ? `接続中（${esc(badge.name)}${badge.no === 0 ? '・番号なし' : ''}）` : '未接続'}</p>
-      <div class="kv" id="dState"><span>状態</span><span>接続すると表示されます</span></div>
-      <table class="peers"><thead><tr><th>近くのバッジ</th><th>電波</th><th>範囲</th><th>最寄り</th><th>一致</th></tr></thead>
+      <p class="status" id="dStatus" role="status">${on ? `接続中（${esc(badge.name)}${badge.no === 0 ? '・番号なし' : ''}）` : '接続すると、下の設定と試験が使えます'}</p>
+      ${on ? `<div class="kv" id="dState"><span>状態</span><span>読み込み中…</span></div>
+      <table class="peers"><thead><tr><th>近くのこもっち</th><th>電波</th><th>範囲</th><th>最寄り</th><th>共通点</th></tr></thead>
         <tbody id="dPeers"><tr><td colspan="5" class="no">なし</td></tr></tbody></table>
-      <p class="hint">電波は0に近いほど近い。「最寄り」が「互い」になると照合されます。照合は編集中の質問で表示しています。</p>
+      <p class="hint">電波の数字は、0に近いほど近くにいます。「最寄り」が「互い」になると光ります。</p>` : ''}
     </section>
     <section class="card">
       <h2>本体の番号</h2>
-      ${connected && badge.no === null ? '<p>このバッジのプログラムは、番号の設定に対応していません。最新版を書き込んでください。</p>' : `
-      <p>${!connected ? '接続すると、今の番号が出ます。' : badge.no ? `今の番号：<b>${String(badge.no).padStart(2, '0')}</b>` : '<b>まだ番号がありません。</b>'}</p>
+      ${on && badge.no === null ? '<p>このこもっちのプログラムは、番号の設定に対応していません。最新版を書き込んでください。</p>' : `
+      <p>${!on ? '接続すると、今の番号が出ます。' : badge.no ? `今の番号：<b>${String(badge.no).padStart(2, '0')}</b>` : '<b>まだ番号がありません。</b>'}</p>
       <div class="row">
-        <input class="in" id="unitNo" type="number" min="1" max="99" inputmode="numeric" placeholder="1〜99" aria-label="本体の番号" style="width:110px" ${connected ? '' : 'disabled'}>
-        <button class="btn small" data-a="dNo" ${connected ? '' : 'disabled'}>番号を設定</button>
+        <input class="in" id="unitNo" type="number" min="1" max="99" inputmode="numeric" placeholder="1〜99" aria-label="本体の番号" style="width:110px" ${off}>
+        <button class="btn small" data-a="dNo" ${off}>番号を設定</button>
       </div>
-      <p class="hint" style="margin-top:0">1台に1回だけ設定します。本体にも同じ番号を書いてください。電源を切っても、登録を消しても残ります。同じ番号を2台に付けないでください。</p>`}
+      <p class="hint">1台に1回だけ設定します。同じ番号を2台に付けないでください。</p>`}
     </section>
     <section class="card">
-      <h2>0番の位置</h2>
-      ${!connected ? '<p>接続すると、変えられます。</p>' : badge.top === null ? '<p>このバッジのプログラムは、0番の位置の設定に対応していません。最新版を書き込んでください。</p>' : `
+      <h2>0番の位置（リングが光り始める所）</h2>
+      ${!on ? '<p>接続すると、変えられます。</p>' : badge.top === null ? '<p>このこもっちのプログラムは、0番の位置の設定に対応していません。最新版を書き込んでください。</p>' : `
       <details id="topBox">
         <summary>0番の位置を変える</summary>
-        <div class="toprow">
-          <button class="btn secondary small" data-a="dTop" data-d="-1" aria-label="0番を1つ前のLEDにする">◀</button>
-          <span><span id="topNow">${badge.top}</span> 個ずらし</span>
-          <button class="btn secondary small" data-a="dTop" data-d="1" aria-label="0番を1つ次のLEDにする">▶</button>
+        <div class="stack">
+          <div class="toprow">
+            <button class="btn secondary small" data-a="dTop" data-d="-1" aria-label="0番を1つ前のLEDにする">◀</button>
+            <span><span id="topNow">${badge.top}</span> 個ずらし</span>
+            <button class="btn secondary small" data-a="dTop" data-d="1" aria-label="0番を1つ次のLEDにする">▶</button>
+          </div>
+          <p class="status" id="topMsg" role="status"></p>
+          <p class="hint">赤く光っているLEDが、今の0番です。真上に来るまで、◀ か ▶ を押してください。押すたびに保存します。</p>
         </div>
-        <p class="status" id="topMsg"></p>
-        <p class="hint">赤く光っているLEDが、今の0番です。光り始めてほしい所に来るまで、◀ か ▶ を押してください。押すたびに保存します。</p>
       </details>`}
-      <p class="hint">リングが光り始める位置です。こもっち1台ごとに決めます。電源を切っても、登録を消しても残ります。</p>
+      <p class="hint">番号と0番の位置は、電源を切っても、登録を消しても残ります。</p>
     </section>
     <section class="card">
-      <h2>LEDテスト</h2>
-      <button class="btn small" data-a="dTest" ${connected ? '' : 'disabled'}>番号順に点灯</button>
-      <p class="hint">0番が赤、1番以降が白で順に点灯し、そのあと登録内容を表示します。</p>
+      <h2>光り方の試験</h2>
+      <button class="btn small" data-a="dTest" ${off}>LEDを番号順に点灯</button>
+      <details id="testBox">
+        <summary>試しの回答を書き込む</summary>
+        <div class="stack">${answerForm('test', testAnswers)}
+          <button class="btn small" data-a="dSend" ${off}>この回答を書き込む</button></div>
+      </details>
+      <details id="simBox">
+        <summary>仮想の相手を近づける</summary>
+        <div class="stack">${answerForm('sim', simAnswers)}
+          <div class="btns">
+            <button class="btn small" data-a="dSim" ${off}>近づける（30秒）</button>
+            <button class="btn secondary small" data-a="dSimOff" ${off}>離す</button>
+          </div>
+          <p class="hint">1台だけで、相手が近くにいるときの光り方を試せます。</p></div>
+      </details>
     </section>
+
+    <h2 class="group">全台に共通</h2>
     <section class="card">
-      <h2>本体のボタン</h2>
-      <p class="hint">5秒以上押す＝スリープ（消灯）。スリープ中に押す＝起動。それ以外の押し方では何も起きません。</p>
-    </section>
-    <section class="card">
-      <h2>登録を消去</h2>
-      <button class="btn secondary small" data-a="dClear" ${connected ? '' : 'disabled'}>このバッジの登録を消す</button>
-      <p class="hint">閉会後、回収したバッジの回答を消します。</p>
-    </section>
-    <section class="card">
-      <h2>テスト登録</h2>
-      ${answerForm('test', testAnswers)}
-      <button class="btn small" data-a="dSend" ${connected ? '' : 'disabled'}>この回答をバッジに登録</button>
-      <p class="hint">公開前の（編集中の）質問とLED設定で登録します。光り方の確認用です。</p>
-    </section>
-    <section class="card">
-      <h2>仮想の相手を近づける</h2>
-      ${answerForm('sim', simAnswers)}
-      <div class="btns">
-        <button class="btn small" data-a="dSim" ${connected ? '' : 'disabled'}>近づける（30秒）</button>
-        <button class="btn secondary small" data-a="dSimOff" ${connected ? '' : 'disabled'}>離す</button>
+      <h2>反応する近さと明るさ</h2>
+      <div class="grid2">
+        <label class="f">光り始める電波（dBm）<input class="in" type="number" data-f="mNear" value="${m.near}"></label>
+        <label class="f">消える電波（dBm）<input class="in" type="number" data-f="mExit" value="${m.exit}"></label>
+        <label class="f">明るさ（5〜255）<input class="in" type="number" min="5" max="255" data-f="mBright" value="${m.brightness}"></label>
       </div>
-      <p class="hint">この回答の相手と「互いに最寄り」になった扱いにします。バッジ1台だけで、一致したときの光り方を確認できます。</p>
+      <p class="hint">電波は0に近いほど近くです。もっと近づいてから光らせたいときは、「光り始める電波」を0に近づけます（例：-61 → -55）。「消える電波」は、それより小さい数字にします。</p>
+    </section>
+    <section class="card">
+      <h2>照合するイベントと、こもっちの名前</h2>
+      <label class="f">イベントID（同じIDのこもっち同士だけが光ります）<input class="in" data-f="eventId" value="${esc(draft.eventId)}"></label>
+      <div class="grid2">
+        <label class="f">一覧に出す名前<input class="in" data-f="devLabel" value="${esc(draft.device.label)}"></label>
+        <label class="f">Bluetoothで探す名前の先頭（カンマ区切り）<input class="in" data-f="devPrefixes" value="${esc(draft.device.prefixes.join(', '))}"></label>
+      </div>
+    </section>
+    <p class="hint" style="margin:0 4px">「全台に共通」を変えたら、「質問」タブで公開し、こもっちに回答を書き直してください。</p>
+
+    <h2 class="group">公開とファイル</h2>
+    <section class="card">
+      <h2>公開用のトークン</h2>
+      ${getToken() ? `
+        <p>この端末から公開できます${tokenMode() === 'session' ? '（ブラウザを閉じると忘れます）' : ''}。</p>
+        <button class="btn secondary small" data-a="tokClear">この端末からトークンを消す</button>`
+      : `
+        <p class="hint">GitHubで作ったトークンを、一度だけ入力します。</p>
+        <input class="in" id="tokIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="公開用のトークン">
+        <label class="row" style="font-size:13px"><input type="checkbox" id="tokSession"> ブラウザを閉じたら忘れる（共用の端末ではチェック）</label>
+        <button class="btn small" data-a="tokSave">保存</button>`}
+      <details>
+        <summary>公開先（ふだんは変えない）</summary>
+        <div class="grid2">
+          <label class="f">ユーザー名<input class="in" data-g="owner" value="${esc(g.owner || '')}"></label>
+          <label class="f">リポジトリ名<input class="in" data-g="repo" value="${esc(g.repo || '')}"></label>
+          <label class="f">ブランチ<input class="in" data-g="branch" value="${esc(g.branch)}"></label>
+          <label class="f">ファイル<input class="in" data-g="path" value="${esc(g.path)}"></label>
+        </div>
+      </details>
+    </section>
+    <section class="card">
+      <h2>質問のファイル</h2>
+      <div class="btns">
+        <button class="btn secondary small" data-a="download">questions.json を保存</button>
+        <button class="btn secondary small" data-a="import">ファイルを読み込む</button>
+      </div>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+    </section>
+    <section class="card qrbox">
+      <h2>運営ページのQRコード</h2>
+      <div class="code" id="qrAdmin"></div>
+      <p class="url" id="urlAdmin"></p>
+      <button class="btn secondary small" data-a="qrSave" data-t="qrAdmin" data-n="komocchi-admin">QRコードの画像を保存</button>
+      <p class="hint">参加者には見せないでください。</p>
     </section>`;
 }
 
-function dStatus(text, cls = '') { const el = $('dStatus'); if (el) { el.textContent = text; el.className = 'status ' + cls; } }
 const yesno = (v, y = 'はい', n = 'いいえ') => v ? `<span class="yes">${y}</span>` : `<span class="no">${n}</span>`;
 
 async function poll() {
-  if (!badge || !badge.dbg || polling || tab !== 'dbg') return;
+  if (!badge || !badge.dbg || polling || tab !== 'tune') return;
   polling = true;
   try {
     const text = await badge.readDebug();
@@ -670,13 +581,12 @@ async function poll() {
     const head = Object.fromEntries(lines[0].split(';').map(kv => kv.split('=')));
     const mine = head.a || '';
     if ($('dState')) $('dState').innerHTML = `
-      <span>自分のID</span><span>${esc(head.me || '?')}</span>
+      <span>光り方</span><span>${head.d === '2' ? '白と、共通した質問の色' : '<b class="status err">前の形です。最新のファームを書き込んでください</b>'}</span>
       <span>登録中の回答</span><span>${esc(answersText(mine))}</span>
       <span>互いに最寄り</span><span>${yesno(head.mu === '1')}</span>
-      <span>一致して点灯</span><span>${yesno(head.mt === '1')}</span>
-      <span>イベント</span><span>${esc(head.ev || '?')}${head.ev && head.ev.toLowerCase() !== K.eventHash(draft.eventId) ? ' <span class="no">（編集中のIDと違う）</span>' : ''}</span>
-      <span>表示形式</span><span>${head.d === undefined ? '<span class="no">（v4のファーム）</span>' : head.d === '0' ? '① 一致した数' : '② 質問ごとの色'}</span>
-      <span>仮想の相手</span><span>${head.sim && head.sim !== '0' ? `<span class="yes">あり（残り${esc(head.sim)}秒）</span>` : '<span class="no">なし</span>'}</span>`;
+      <span>イベント</span><span>${head.ev && head.ev.toLowerCase() === K.eventHash(draft.eventId) ? '運営ページと同じ' : '運営ページと違う（回答を書き直すとそろいます）'}</span>
+      <span>仮想の相手</span><span>${head.sim && head.sim !== '0' ? `<span class="yes">あり（残り${esc(head.sim)}秒）</span>` : '<span class="no">なし</span>'}</span>
+      <span>ID</span><span>${esc(head.me || '?')}</span>`;
     const peers = lines.slice(1).filter(l => l.startsWith('p=')).map(l => {
       const [id, rssi, inR, near, back, ans] = l.slice(2).split(',');
       return { id, rssi, inR: inR === '1', near: near === '1', back: back === '1', ans: ans || '' };
@@ -685,11 +595,11 @@ async function poll() {
       <tr><td>${esc(p.id)}</td><td>${esc(p.rssi)}</td><td>${yesno(p.inR, '内', '外')}</td>
       <td>${p.near && p.back ? '<span class="yes">互い</span>' : p.near ? '片側' : p.back ? '相手から' : '<span class="no">−</span>'}</td>
       <td>${esc(matchText(mine, p.ans))}</td></tr>`).join('')
-      : '<tr><td colspan="5" class="no">なし（他のバッジの電波が届いていません）</td></tr>';
+      : '<tr><td colspan="5" class="no">なし</td></tr>';
   } catch (e) {} finally { polling = false; }
 }
 
-// 診断の読み出しと重なると、送信が失敗することがある。読み出しが終わるのを待ち、送り終わるまで次の読み出しを止める
+// 状態の読み出しと重なると、送信が失敗することがある。読み出しが終わるのを待ち、送り終わるまで次の読み出しを止める
 async function sendQuiet(text) {
   for (let i = 0; polling && i < 50; i++) await new Promise(r => setTimeout(r, 30));
   polling = true;
@@ -699,72 +609,92 @@ async function sendQuiet(text) {
 // 0番の位置を保存して、0番を赤く光らせる
 async function setTop(n) {
   const btns = document.querySelectorAll('[data-a="dTop"]');
-  const say = (t, cls = '') => { const el = $('topMsg'); if (el) { el.textContent = t; el.className = 'status ' + cls; } };
   btns.forEach(b => { b.disabled = true; });
   try {
     if (await sendQuiet('top=' + n) !== 'TOP') throw new Error('badge:ERR');
     const moved = n !== badge.top;
     badge.top = n;
     if ($('topNow')) $('topNow').textContent = n;
-    say(moved ? '✓ 保存しました' : '', 'ok');
-  } catch (e) { say(K.bleError(e), 'err'); }
+    say('topMsg', moved ? '✓ 保存しました' : '', 'ok');
+  } catch (e) { say('topMsg', K.bleError(e), 'err'); }
   btns.forEach(b => { b.disabled = false; });
 }
 const topOff = () => { if (badge && $('topBox') && $('topBox').open) sendQuiet('topoff').catch(() => {}); };
 
+const dStatus = (text, cls) => say('dStatus', text, cls);
 async function badgeCmd(text, okMsg) {
   try {
     const res = await sendQuiet(text);
-    if (res === 'ERR') dStatus('バッジが受け取れませんでした', 'err');
-    else { dStatus(okMsg, 'ok'); return true; }
-  } catch (e) { dStatus(K.bleError(e), 'err'); }
+    if (res === 'ERR') throw new Error('badge:ERR');
+    dStatus(okMsg, 'ok'); toast(okMsg); return true;
+  } catch (e) { dStatus(K.bleError(e), 'err'); toast(K.bleError(e)); }
   return false;
+}
+async function connectTune() {
+  dStatus('こもっちを選んでください…');
+  try {
+    badge = await K.connectBadge(draft, () => {
+      badge = null; clearInterval(pollTimer);
+      if (tab === 'tune') { const msg = byeMsg; render(); dStatus(msg || '切断されました', msg ? 'ok' : ''); }
+      byeMsg = '';
+    });
+    const cur = K.decodeAnswers(draft, await badge.readAnswers());
+    keepForms(); if (cur) testAnswers = cur;
+    render();
+    clearInterval(pollTimer); pollTimer = setInterval(poll, 800); poll();
+  } catch (err) { badge = null; dStatus(K.bleError(err), 'err'); }
 }
 
 // ================= 描画・操作 =================
+let drawn = '';   // 今描いてある画面。同じ画面を描き直すときは、開いている欄をそのままにする
 function render() {
+  const same = drawn === tab, opened = same ? [...main.querySelectorAll('details[id][open]')].map(d => d.id) : [];
+  if (same) keepForms();
+  K.assignLook(draft.questions);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  if (tab === 'dbg') { testAnswers = testAnswers || {}; }
-  main.innerHTML = { q: tabQuestions, led: tabLed, pub: tabPublish, ans: tabAnswers, qr: tabQR, dbg: tabDebug }[tab]();
-  if (tab === 'qr') drawQRs();
+  $('tabs').hidden = $('foot').hidden = tab === 'tune';
+  $('backbar').hidden = tab !== 'tune';
+  main.innerHTML = { q: tabQuestions, write: tabWrite, erase: tabErase, tune: tabTune }[tab]();
+  drawn = tab;
+  opened.filter(id => id !== 'topBox').forEach(id => { if ($(id)) $(id).open = true; });
+  if (tab === 'q') {
+    const site = new URL('./', location.href).href;
+    drawQR('qrSite', site); $('urlSite').textContent = site;
+  }
+  if (tab === 'tune') {
+    const admin = location.href.split('#')[0].split('?')[0];
+    drawQR('qrAdmin', admin); $('urlAdmin').textContent = admin;
+  }
   $('dirty').hidden = !isDirty();
 }
-
-$('tabs').addEventListener('click', e => {
-  const b = e.target.closest('[data-tab]');
-  if (!b) return;
-  if (tab === 'dbg') { testAnswers = readForm('test'); simAnswers = readForm('sim'); topOff(); }
-  tab = b.dataset.tab; render(); window.scrollTo(0, 0);
+function show(next) {
+  if (tab === 'tune') { keepForms(); topOff(); }
+  tab = next; render(); window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) return show(t.dataset.tab);
+  if (e.target.closest('[data-go="publish"]')) { if (tab !== 'q') show('q'); $('pubBox').scrollIntoView({ block: 'center' }); }
 });
 
-// 入力（再描画しない＝入力中のカーソルが飛ばない）
+// 入力（描き直さない＝入力中のカーソルが飛ばない）
 main.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.g) { const g = ghDefaults(); g[el.dataset.g] = el.value.trim(); saveJSON(GH, g); return; }
   const f = el.dataset.f;
   if (!f) return;
   const q = el.dataset.q != null ? draft.questions[+el.dataset.q] : null;
-  const c = q && el.dataset.c != null ? q.choices[+el.dataset.c] : null;
   switch (f) {
     case 'event': draft.event = el.value; break;
-    case 'devLabel': draft.device.label = el.value; break;
+    case 'title': q.title = el.value.split('\n'); el.closest('.qitem').querySelector('.t').textContent = q.title.join('') || '（質問文なし）'; break;
+    case 'hint': q.hint = el.value; break;
+    case 'clabel': q.choices[+el.dataset.c].label = el.value; break;
     case 'eventId': draft.eventId = el.value.trim(); break;
+    case 'devLabel': draft.device.label = el.value; break;
+    case 'devPrefixes': draft.device.prefixes = el.value.split(',').map(s => s.trim()).filter(Boolean); break;
     case 'mNear': draft.match.near = -Math.abs(+el.value || 61); break;
     case 'mExit': draft.match.exit = -Math.abs(+el.value || 76); break;
     case 'mBright': draft.match.brightness = Math.max(5, Math.min(255, +el.value || 60)); break;
-    case 'devPrefixes': draft.device.prefixes = el.value.split(',').map(s => s.trim()).filter(Boolean); break;
-    case 'title': q.title = el.value.split('\n'); break;
-    case 'hint': q.hint = el.value; break;
-    case 'max': q.max = Math.max(1, Math.min(q.choices.length, +el.value || 1)); break;
-    case 'sumLabel': q.summary = { ...(q.summary || {}), label: el.value }; break;
-    case 'sumUnit': q.summary = { ...(q.summary || {}), unit: el.value }; break;
-    case 'clabel': c.label = el.value; break;
-    case 'qcolor': q.color = +el.value; el.previousElementSibling.style.background = K.PALETTE[q.color].hex; break;
-    case 'dMode': draft.display.mode = el.value === 'count' ? 'count' : 'color'; return touch(true);
-    case 'dColor': draft.display.countColor = +el.value; el.previousElementSibling.style.background = K.PALETTE[draft.display.countColor].hex; break;
-    case 'type': q.type = el.value; if (q.type === 'multi') { q.max = q.max || Math.min(3, q.choices.length); q.summary = q.summary || { label: '', unit: '' }; } orderChanged = true; return touch(true);
-    case 'startAngle': draft.ring.startAngle = +el.value; return touch(true);
-    case 'clockwise': draft.ring.clockwise = el.value === '1'; return touch(true);
   }
   touch(false);
 });
@@ -773,7 +703,6 @@ main.addEventListener('toggle', e => {
   if (e.target.id !== 'topBox' || !badge) return;
   if (e.target.open) setTop(badge.top); else sendQuiet('topoff').catch(() => {});
 }, true);
-main.addEventListener('change', e => { if (e.target.dataset.f === 'type' || e.target.dataset.f === 'startAngle' || e.target.dataset.f === 'clockwise') return; });
 
 $('toast').addEventListener('click', e => {
   if (!e.target.closest('[data-a="undo"]') || !undo) return;
@@ -783,65 +712,82 @@ $('toast').addEventListener('click', e => {
 });
 
 main.addEventListener('click', async e => {
-  const led = e.target.closest('[data-led]');
-  if (led) {
-    const n = +led.dataset.led;
-    const { items } = slotInfo();
-    const it = items[activeSlot];
-    if (!it) return;
-    if (it.leds.includes(n)) it.leds = it.leds.filter(x => x !== n);
-    else {
-      items.forEach((o, si) => { if (si !== activeSlot && o.leds.includes(n)) o.leds = o.leds.filter(x => x !== n); });
-      it.leds = [...it.leds, n].sort((a, b) => a - b);
-    }
-    return touch(true);
-  }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
-  const a = b.dataset.a;
   const qi = b.dataset.q != null ? +b.dataset.q : -1;
   const ci = b.dataset.c != null ? +b.dataset.c : -1;
   const qs = draft.questions;
   const swap = (arr, i, j) => { [arr[i], arr[j]] = [arr[j], arr[i]]; };
+  const changed = () => { orderChanged = true; touch(true); };
 
-  switch (a) {
+  switch (b.dataset.a) {
+    // ---- 質問 ----
+    case 'qOpen': openQ = openQ === qi ? -1 : qi; return render();
     case 'qAdd':
-      qs.push({ id: 'q' + Date.now().toString(36), type: 'single', title: ['新しい質問'], hint: '1つだけ選んでください', color: [1, 3, 2, 4, 5, 6, 8, 7].find(n => !qs.some(x => x.color === n)) || 7, leds: [], choices: [{ label: '選択肢1' }, { label: '選択肢2' }] });
-      orderChanged = true; return touch(true);
+      qs.push({ id: 'q' + Date.now().toString(36), title: ['新しい質問'], hint: '1つだけ選んでください', choices: [{ label: '選択肢1' }, { label: '選択肢2' }] });
+      openQ = qs.length - 1; return changed();
     case 'qDel':
-      snapshot();
-      qs.splice(qi, 1); orderChanged = true; touch(true);
+      snapshot(); qs.splice(qi, 1); openQ = -1; changed();
       return toast(`Q${qi + 1} を削除しました`, true);
-    case 'qUp': swap(qs, qi, qi - 1); orderChanged = true; return touch(true);
-    case 'qDown': swap(qs, qi, qi + 1); orderChanged = true; return touch(true);
+    case 'qUp': swap(qs, qi, qi - 1); openQ = qi - 1; return changed();
+    case 'qDown': swap(qs, qi, qi + 1); openQ = qi + 1; return changed();
     case 'cAdd': {
-      const q = qs[qi];
-      q.choices.push({ label: '' });
-      orderChanged = true; touch(true);
+      qs[qi].choices.push({ label: '' }); changed();
       const inputs = main.querySelectorAll(`[data-q="${qi}"][data-f="clabel"]`);
-      inputs[inputs.length - 1].focus();
-      return;
+      return inputs[inputs.length - 1].focus();
     }
     case 'cDel':
-      if (qs[qi].choices.length <= 1) return toast('選択肢は1つ以上必要です。質問ごと消すときは右上の × を押してください');
-      snapshot();
-      qs[qi].choices.splice(ci, 1);
-      if (qs[qi].max > qs[qi].choices.length) qs[qi].max = qs[qi].choices.length;
-      orderChanged = true; touch(true);
+      if (qs[qi].choices.length <= 1) return toast('選択肢は1つ以上必要です。質問ごと消すときは「この質問を削除」を押してください');
+      snapshot(); qs[qi].choices.splice(ci, 1); changed();
       return toast(`Q${qi + 1} の選択肢を削除しました`, true);
-    case 'undo':
-      if (!undo) return;
-      draft = undo.data; orderChanged = undo.orderChanged; undo = null;
-      touch(true); return toast('元に戻しました');
-    case 'cUp': swap(qs[qi].choices, ci, ci - 1); orderChanged = true; return touch(true);
-
-    case 'slot': activeSlot = +b.dataset.s; return render();
-    case 'auto': snapshot(); K.autoAssign(draft); touch(true); return toast('24個を均等に割り当てました', true);
-    case 'clearLeds': snapshot(); slotInfo().items.forEach(it => { it.leds = []; }); touch(true); return toast('LEDの割り当てをすべて外しました', true);
-
+    case 'cUp': swap(qs[qi].choices, ci, ci - 1); return changed();
     case 'publish': return publish(b);
+    case 'revert':
+      snapshot(); draft = clone(live); orderChanged = false; touch(true);
+      return toast('公開中の内容に戻しました', true);
+    case 'qrSave': {
+      const box = $(b.dataset.t);
+      const src = (box.querySelector('canvas') && box.querySelector('canvas').toDataURL('image/png')) || (box.querySelector('img') || {}).src;
+      if (src) Object.assign(document.createElement('a'), { href: src, download: b.dataset.n + '.png' }).click();
+      return;
+    }
+
+    // ---- 書き込みと消去 ----
+    case 'aWrite': return writeAnswer(b.dataset.n);
+    case 'aReload': render(); return say('aStatus', '読み込み直しました');
+    case 'eBadge': return eraseBadge();
+    case 'aClear':
+      undo = { list: K.listLoad() }; K.listSave({ items: [] }); render();
+      return toast('集めた回答をすべて消しました', true);
+
+    // ---- 調整 ----
+    case 'dConnect': return connectTune();
+    case 'dDisconnect': badge && badge.disconnect(); return;
+    case 'dNo': {
+      const no = +$('unitNo').value, old = badge.name;
+      if (!Number.isInteger(no) || no < 1 || no > 99) return toast('番号は1〜99で入力してください');
+      if (await badgeCmd('no=' + no, '番号を設定しています…')) {
+        const name = K.unitName(draft, no);
+        if (name !== old) K.listRename(old, name);
+        byeMsg = `✓ 番号を ${String(no).padStart(2, '0')} にしました。こもっちが再起動し、名前が ${name} になります`;
+        toast(byeMsg);
+        badge && badge.disconnect();   // 本体はこのあと自分で再起動する
+      }
+      return;
+    }
+    case 'dTop': return setTop((badge.top + +b.dataset.d + K.LED_NUM) % K.LED_NUM);
+    case 'dTest': return badgeCmd('test', '0番が赤、1番から白で順に光ります');
+    case 'dSend': {
+      testAnswers = readForm('test');
+      const error = K.check(draft), name = badge.name;
+      if (error) return toast(error);
+      if (await badgeCmd(K.encodeConfig(draft, testAnswers), '✓ 試しの回答を書き込みました')) K.listWritten(name, '');
+      return;
+    }
+    case 'dSim': simAnswers = readForm('sim'); return badgeCmd(K.encodeSim(draft, simAnswers), '仮想の相手を近づけました（30秒）');
+    case 'dSimOff': return badgeCmd('simoff', '仮想の相手を離しました');
     case 'tokSave': {
-      const tok = $('tokIn').value.trim();
+      const tok = $('tokIn').value.trim(), session = $('tokSession').checked;
       if (!/^(github_pat_|ghp_)/.test(tok)) return toast('トークンは github_pat_ で始まる文字列です');
       const g = ghDefaults();
       b.disabled = true;
@@ -854,11 +800,10 @@ main.addEventListener('click', async e => {
         const j = await r.json();
         if (j.permissions && !j.permissions.push) throw new Error('このトークンには書き込み権限がありません（Contents を Read and write に）');
       } catch (err) { b.disabled = false; return toast(err.message || '確認できませんでした'); }
-      setToken(tok, $('tokSession').checked);
+      setToken(tok, session);
       render(); return toast('トークンを保存しました');
     }
-    case 'tokClear':
-      setToken('', false); render(); return toast('この端末からトークンを消しました');
+    case 'tokClear': setToken('', false); render(); return toast('この端末からトークンを消しました');
     case 'download': {
       const blob = new Blob([JSON.stringify(serialize({ ...draft, version: live.version + 1 }), null, 2) + '\n'], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -869,73 +814,12 @@ main.addEventListener('click', async e => {
     case 'import': {
       const f = $('file');
       f.onchange = async () => {
-        try { const next = K.normalize(JSON.parse(await f.files[0].text())); snapshot(); draft = next; orderChanged = true; touch(true); toast('ファイルを読み込みました', true); }
+        try { const next = K.normalize(JSON.parse(await f.files[0].text())); snapshot(); draft = next; orderChanged = true; openQ = -1; touch(true); toast('ファイルを読み込みました', true); }
         catch (err) { toast('読み込めませんでした: ' + err.message); }
         f.value = '';
       };
       return f.click();
     }
-    case 'revert':
-      snapshot();
-      draft = clone(live); orderChanged = false; touch(true);
-      return toast('公開中の内容に戻しました', true);
-
-    case 'aWrite': return writeAnswer(b.dataset.n);
-    case 'aReload': render(); return aStatus('読み込み直しました');
-    case 'aClear':
-      undo = { list: K.listLoad() }; K.listSave({ items: [] }); render();
-      return toast('集めた回答をすべて消しました', true);
-
-    case 'qrSave': {
-      const box = $(b.dataset.t);
-      const src = (box.querySelector('canvas') && box.querySelector('canvas').toDataURL('image/png')) || (box.querySelector('img') || {}).src;
-      if (src) Object.assign(document.createElement('a'), { href: src, download: b.dataset.n + '.png' }).click();
-      return;
-    }
-
-    case 'dConnect':
-      dStatus('バッジを選んでください…');
-      try {
-        badge = await K.connectBadge(draft, () => { badge = null; clearInterval(pollTimer); if (tab === 'dbg') { testAnswers = readForm('test'); simAnswers = readForm('sim'); render(); byeMsg ? dStatus(byeMsg, 'ok') : dStatus('切断されました'); } byeMsg = ''; });
-        const { slots } = K.buildSlots(draft);
-        const cur = K.decodeAnswers(draft, slots, await badge.readAnswers());
-        if (cur) testAnswers = cur;
-        render();
-        if (!badge.dbg) $('dState').innerHTML = '<span>状態</span><span>このバッジのプログラムは診断に対応していません。最新版を書き込んでください</span>';
-        clearInterval(pollTimer); pollTimer = setInterval(poll, 800); poll();
-      } catch (err) { badge = null; dStatus(K.bleError(err), 'err'); }
-      return;
-    case 'dDisconnect': badge && badge.disconnect(); return;
-    case 'dNo': {
-      const no = +$('unitNo').value, old = badge.name;
-      if (!Number.isInteger(no) || no < 1 || no > 99) return dStatus('番号は1〜99で入力してください', 'err');
-      if (await badgeCmd('no=' + no, '番号を設定しています…')) {
-        const name = K.unitName(draft, no);
-        if (name !== old) K.listRename(old, name);
-        byeMsg = `✓ 番号を ${String(no).padStart(2, '0')} にしました。こもっちが再起動し、名前が ${name} になります`;
-        badge && badge.disconnect();   // 本体はこのあと自分で再起動する
-      }
-      return;
-    }
-    case 'dTop': return setTop((badge.top + +b.dataset.d + K.LED_NUM) % K.LED_NUM);
-    case 'dTest': return badgeCmd('test', 'LEDテスト中');
-    case 'dClear': { const name = badge.name; if (await badgeCmd('clear', '登録を消しました')) K.listWritten(name, ''); return; }
-    case 'dSend': {
-      testAnswers = readForm('test');
-      const { slots, error } = K.buildSlots(draft);
-      if (error) return dStatus(error, 'err');
-      const name = badge.name;
-      const res = await badge.send(K.encodeConfig(draft, slots, testAnswers)).catch(err => (dStatus(K.bleError(err), 'err'), null));
-      if (res === 'OK') { K.listWritten(name, ''); dStatus('✓ 登録しました（リングが一周→登録内容を表示）', 'ok'); }
-      else if (res) dStatus('登録に失敗しました。もう一度送ってください', 'err');
-      return;
-    }
-    case 'dSim': {
-      simAnswers = readForm('sim');
-      const { slots } = K.buildSlots(draft);
-      return badgeCmd(K.encodeSim(draft, slots, simAnswers), '仮想の相手を近づけました（30秒）');
-    }
-    case 'dSimOff': return badgeCmd('simoff', '仮想の相手を離しました');
   }
 });
 
@@ -946,13 +830,9 @@ function b64(text) {
   return btoa(bin);
 }
 async function publish(btn) {
-  const g = ghDefaults();
-  const st = $('pubStatus');
-  const say = (t, cls = '') => { st.textContent = t; st.className = 'status ' + cls; };
-  const token = getToken();
-  if (!token) return say('下の「この端末で公開する」でトークンを保存してください', 'err');
-  if (!g.owner || !g.repo) return say('公開先（ユーザー名・リポジトリ名）を入れてください', 'err');
-  btn.disabled = true; say('公開中…');
+  const g = ghDefaults(), token = getToken();
+  if (!g.owner || !g.repo) return say('pubStatus', '公開先が分かりません。「調整」の「公開先」を入れてください', 'err');
+  btn.disabled = true; say('pubStatus', '公開中…');
   const api = `https://api.github.com/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/contents/${g.path.split('/').map(encodeURIComponent).join('/')}`;
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
   try {
@@ -968,24 +848,22 @@ async function publish(btn) {
     if (sha) body.sha = sha;
     const put = await fetch(api, { method: 'PUT', headers, body: JSON.stringify(body) });
     if (!put.ok) throw new Error(put.status === 403 || put.status === 404 ? 'トークンに書き込み権限がありません' : put.status === 409 ? '他の人が先に更新しました。ページを開き直してください' : `公開に失敗 (${put.status})`);
-    live = clone(K.normalize(next)); draft = clone(live); orderChanged = false;
+    live = K.normalize(clone(next)); draft = clone(live); orderChanged = false;
     saveJSON(DRAFT, null);
-    render();
-    $('pubStatus').textContent = `✓ v${next.version} を公開しました。1分ほどで本サイトに反映されます。`;
-    $('pubStatus').className = 'status ok';
+    if (tab === 'q') { render(); say('pubStatus', '✓ 公開しました。1分ほどで回答ページに出ます。', 'ok'); } else toast('✓ 公開しました');
   } catch (err) {
-    say(err.message || '公開に失敗しました', 'err'); btn.disabled = false;
+    say('pubStatus', err.message || '公開に失敗しました', 'err'); btn.disabled = false;
   }
 }
 
 // ---------- 起動 ----------
 async function init() {
-  $('brand').innerHTML = K.logoSVG() + 'こもっち 編集';
+  $('brand').innerHTML = K.logoSVG() + 'こもっち 運営ページ';
   try {
     const res = await fetch('questions.json', { cache: 'no-store' });
     live = K.normalize(await res.json());
   } catch (e) {
-    main.innerHTML = '<div class="alert err">questions.json を読み込めませんでした。</div>';
+    main.innerHTML = '<div class="alert err">質問のデータを読み込めませんでした。通信を確かめて、開き直してください。</div>';
     return;
   }
   const saved = loadJSON(DRAFT, null);

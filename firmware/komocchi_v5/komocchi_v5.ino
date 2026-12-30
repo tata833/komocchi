@@ -2,23 +2,23 @@
 //
 // 状態は3つだけ
 //   ・オン（待機）  : リング全体が弱く点灯
-//   ・マッチング    : 互いに最寄りの相手が近くにいると、共通点の数に応じて、いきなり光る
+//   ・マッチング    : 互いに最寄りの相手が近くにいると、いきなり、リング全体が待機中より明るい白に光る
+//                     共通点が2個以上なら、その白の中で、共通した質問の区画がその質問の色で光る
 //   ・オフ（スリープ）: 消灯
 //
 // v4 からの変更（2026-12-21 の班の話し合い）
 // ・話しかけOK/NG、合図、同期演出、気配をなくした
-// ・共通点が0個と1個は同じ光り方（個数の表示 d=0 では、どちらも1個分が光る）
-//   質問ごとの色の表示 d=1 では、0個と1個の光り方が未決定。決まるまでは待機のまま
+// ・共通点が0個と1個は同じ光り方（どちらも白だけ）
 // ・ボタン: 5秒以上押す=スリープ / スリープ中に押す=起動 / それ以外は何もしない
 //   （登録の消去は、編集ページの「消去」か、登録し直しで行う）
 // ・質問は12問まで。v5サイト(v=4)と v4サイト(v=3, 8問) のどちらからも登録できる
-// ・表示形式を登録データで切り替えられる: d=1 質問ごとの色の区画 / d=0 一致した数だけ点灯
 // ・v4 のバッジとは照合しない（全台を v5 にそろえる）
 // ・2026-12-28: バッジの番号に、1台ごとに違う部分を必ず使うように直した（下の addrBytes）
 // ・2026-12-28: 起動したとき（スリープから起きたときも）、登録があれば、その内容を2秒間光らせる
 // ・2026-12-28: 全台に同じプログラムを書き込めるようにした。こもっち本体の番号は、運営ページの
 //   「バッジ診断」から1台に1回設定する（本体に保存。電源を切っても、書き込み直しても、登録を消しても残る）
 // ・2026-12-28: リングの0番（光り始める位置）を、運営ページの「バッジ診断」から1台ごとに変えられるようにした
+// ・2026-12-31: 光り方を1つに決めた（上の「マッチング」）。一致した数だけ光る形（d=0）はなくした
 //
 // 仕組み: 各Atomが「イベントID」「自分の回答」「自分にとって最寄りの相手のID」を
 //         アドバタイズに載せて発信。相手の発信に自分のIDがあれば「互いに最寄り」
@@ -58,7 +58,8 @@
 #define MAX_PEERS     12
 
 // ===== 光り方 =====
-#define MIN_MATCH     2     // 質問ごとの色の表示(d=1)だけで使う: 共通点がこの数以上で光る（0個と1個は未決定）
+#define COLOR_FROM    2     // 共通点がこの数以上なら、共通した質問の色を重ねる（0個と1個は白だけ）
+#define MATCH_WHITE   110   // 相手が近くにいるときの白の強さ（0〜255）。待機中より明るく、質問の色が埋もれない強さにする
 #define IDLE_LEVEL    40    // 待機中の弱い点灯の強さ（0〜255。0なら待機中は消灯）
 #define SLEEP_HOLD_MS 5000  // これ以上押し続けるとスリープ
 #define BOOT_SHOW_MS  2000  // 起動したとき、登録した内容を光らせる時間（受付での動作の確認用）
@@ -100,9 +101,6 @@ uint16_t eventHash = 0; // イベントID（Webでハッシュ化した16bit）
 int      nearRssi = -DEF_NEAR, exitRssi = -DEF_EXIT;
 uint8_t  bright = DEF_BRIGHT;
 bool     groupMode = false;
-bool     countMode = false;  // true=一致した数だけ点灯 / false=質問ごとの色の区画
-uint8_t  countColor = 7;     // 数で表示するときの色
-uint8_t  segCount = NQ;      // 数で表示するときの区切りの数（登録した質問の数）
 
 // ---- 状態 ----
 uint8_t heldAns[ANSB];            // 一致表示に使う相手の回答（途切れても保持）
@@ -205,11 +203,10 @@ void setNib(uint8_t *a, int q, uint8_t v) {
   else       a[q / 2] = (a[q / 2] & 0x0F) | (v << 4);
 }
 
-// 形式: v=4;e=<4桁>;a=<12桁>;c=<12桁>;m=<10桁×12>;t=<近く>,<切れる>,<気配>;b=<明るさ>;g=<0|1>;d=<0|1>;k=<色>;s=<区切り>
+// 形式: v=4;e=<4桁>;a=<12桁>;c=<12桁>;m=<10桁×12>;t=<近く>,<切れる>,<気配>;b=<明るさ>;g=<0|1>
 //   e: イベントID(16進4桁)  a: 各問の回答(16進1桁, 0=未回答)  c: 各問の色  m: 各問のLED(16進10桁)
 //   t: 電波の閾値(dBmの絶対値)  b: 明るさ(5〜255)  g: グループモード
-//   d: 0=一致した数だけ点灯 1=質問ごとの色  k: 数で表示するときの色  s: 数で表示するときの区切りの数
-//   v=3（8問）も受け付ける。足りない値は初期値になる。z と n（0個の表示、OK/NG）は使わない（0個は常に1個と同じ）
+//   v=3（8問）も受け付ける。足りない値は初期値になる。ほかの値（前の版の d・k・s・z・n）は無視する
 bool parseConfig(const String &s) {
   String a = getVal(s, "a"), c = getVal(s, "c"), m = getVal(s, "m");
   int nq = a.length();
@@ -236,7 +233,7 @@ bool parseConfig(const String &s) {
   int b = DEF_BRIGHT;
   String bs = getVal(s, "b");
   if (bs.length()) b = constrain((int)bs.toInt(), 5, 255);
-  String gs = getVal(s, "g"), ds = getVal(s, "d"), ks = getVal(s, "k"), ss = getVal(s, "s");
+  String gs = getVal(s, "g");
 
   for (int i = 0; i < NQ; i++) {
     answers[i] = (i < nq) ? hexNibble(a[i]) : 0;
@@ -247,9 +244,6 @@ bool parseConfig(const String &s) {
   nearRssi = -tn; exitRssi = -te;
   bright = b;
   groupMode  = (gs == "1");
-  countMode  = (ds == "0");
-  countColor = ks.length() ? constrain((int)ks.toInt(), 1, 8) : 7;
-  segCount   = ss.length() ? constrain((int)ss.toInt(), 1, NQ) : nq;
   FastLED.setBrightness(bright);
   return true;
 }
@@ -377,9 +371,6 @@ int countMatch(const uint8_t *peerAns) {
   return n;
 }
 
-// 光る条件: 個数の表示なら共通点が0個でも光る / 質問ごとの色の表示なら MIN_MATCH 個以上
-bool lightsWith(int n) { return countMode || n >= MIN_MATCH; }
-
 // 最寄りの相手を決め、「互いに最寄り」かどうかを判定
 // 戻り値: 互いに最寄りの相手が見つかったら true（その回答を peerAns に入れる）
 bool updatePairing(uint8_t *peerAns, bool &oneSided) {
@@ -422,7 +413,7 @@ bool updatePairing(uint8_t *peerAns, bool &oneSided) {
   return mutual;
 }
 
-// グループモード: 範囲内にいる「光る条件に合う人」との一致をまとめる
+// グループモード（サイトからは使わない）: 範囲内にいる人との一致をまとめる
 // outAns には「誰かと一致した問題だけ自分の回答、それ以外は0」を入れる（drawMasks にそのまま渡せる形）
 bool groupMatch(uint8_t *outAns) {
   memset(outAns, 0, ANSB);
@@ -432,7 +423,6 @@ bool groupMatch(uint8_t *outAns) {
   for (int i = 0; i < MAX_PEERS; i++) {
     Peer &p = peers[i];
     if (!p.used || !p.inRange || now - p.lastSeen > LOST_MS) continue;
-    if (!lightsWith(countMatch(p.ans))) continue;
     any = true;
     for (int q = 0; q < NQ; q++)
       if (answers[q] && nibOf(p.ans, q) == answers[q]) setNib(outAns, q, answers[q]);
@@ -562,9 +552,8 @@ void handlePending() {
 }
 
 // ================= 表示 =================
-// 質問ごとの色の区画（onlyMatched=true なら一致した質問だけ）
+// 質問ごとの色の区画を、今の光の上に重ねる（onlyMatched=true なら一致した質問だけ、false なら答えた質問すべて）
 void drawMasks(const uint8_t *peerAns, bool onlyMatched) {
-  fill_solid(hexLeds, LED_NUM, CRGB::Black);
   for (int q = 0; q < NQ; q++) {
     if (answers[q] == 0) continue;
     if (onlyMatched && nibOf(peerAns, q) != answers[q]) continue;   // この問題は不一致
@@ -573,17 +562,10 @@ void drawMasks(const uint8_t *peerAns, bool onlyMatched) {
   }
 }
 
-// 一致した数だけ、0番から区画を点灯
-void drawCount(int n) {
-  fill_solid(hexLeds, LED_NUM, CRGB::Black);
-  int segs = segCount;
-  int to = (min(n, segs) * LED_NUM * 2 + segs) / (2 * segs);   // 四捨五入（サイトの countFills と同じ）
-  for (int i = 0; i < to; i++) hexLeds[i] = colorOf(countColor);
-}
-
+// 相手が近くにいるとき: 全体を明るい白にし、共通点が COLOR_FROM 個以上なら、共通した質問の色を重ねる
 void drawMatch(const uint8_t *peerAns) {
-  if (countMode) drawCount(max(1, countMatch(peerAns)));   // 0個は1個と同じ
-  else           drawMasks(peerAns, true);
+  fill_solid(hexLeds, LED_NUM, CRGB(MATCH_WHITE, MATCH_WHITE, MATCH_WHITE));
+  if (countMatch(peerAns) >= COLOR_FROM) drawMasks(peerAns, true);
 }
 
 CRGB idleColor() { CRGB c = WARM; c.nscale8(IDLE_LEVEL); return c; }
@@ -617,11 +599,9 @@ void drawHex(bool matched, const uint8_t *peerAns) {
     for (int i = 0; i < LED_NUM; i++) hexLeds[i] = (i <= lit) ? CRGB(CRGB::White) : CRGB(CRGB::Black);
     return;
   }
-  if (now < previewUntil) { // 登録内容の確認（全問一致したときの光り方）
-    int n = 0;
-    for (int q = 0; q < NQ; q++) if (answers[q]) n++;
-    if (countMode) drawCount(n);
-    else           drawMasks(peerAns, false);
+  if (now < previewUntil) { // 登録内容の確認: 答えた質問の区画だけを、その色で光らせる（答えていない質問は消灯）
+    fill_solid(hexLeds, LED_NUM, CRGB::Black);
+    drawMasks(peerAns, false);
     return;
   }
 
@@ -699,7 +679,7 @@ void checkButton() {
 }
 
 // デバッグ情報をまとめる（Webのデバッグ画面が読み出す）
-// 1行目: me=<自分ID>;a=<回答>;mu=<互いに最寄り>;mt=<点灯中>;sim=<仮想相手>;ph=<スマホ接続>;ok=1;wv=0;ev=;g=;d=;z=;n=0
+// 1行目: me=<自分ID>;a=<回答>;mu=<互いに最寄り>;mt=<点灯中>;sim=<仮想相手>;ph=<スマホ接続>;ok=1;wv=0;ev=;g=;d=2（光り方の版）;z=;n=0
 // 2行目以降: p=<ID>,<RSSI>,<範囲内>,<自分の最寄り>,<相手の最寄りが自分>,<回答>,<フラグ>
 void updateDebugValue() {
   static unsigned long last = 0;
@@ -708,9 +688,9 @@ void updateDebugValue() {
   char buf[600];
   int n = snprintf(buf, sizeof(buf), "me=%02X%02X%02X;a=", myId[0], myId[1], myId[2]);
   for (int q = 0; q < NQ; q++) n += snprintf(buf + n, sizeof(buf) - n, "%X", answers[q]);
-  n += snprintf(buf + n, sizeof(buf) - n, ";mu=%d;mt=%d;sim=%d;ph=%d;ok=1;wv=0;ev=%04X;g=%d;d=%d;z=1;n=0",
+  n += snprintf(buf + n, sizeof(buf) - n, ";mu=%d;mt=%d;sim=%d;ph=%d;ok=1;wv=0;ev=%04X;g=%d;d=2;z=1;n=0",
                 dbgMutual, dbgMatched, simActive ? (int)((simUntil - millis()) / 1000) + 1 : 0, phoneConnected,
-                eventHash, groupMode, countMode ? 0 : 1);
+                eventHash, groupMode);
   Peer copy[MAX_PEERS];
   portENTER_CRITICAL(&peerMux);
   memcpy(copy, peers, sizeof(peers));
@@ -833,8 +813,8 @@ void loop() {
     oneSided = false;
     memcpy(peerAns, simAns, ANSB);
   }
-  // グループモードは、共通点の数を人ごとに groupMatch で確かめてある
-  bool matched = mutual && ((groupMode && !simActive) || lightsWith(countMatch(peerAns)));
+  // 相手が近くにいれば、共通点が0個でも光る（白だけ）。何も登録していないこもっち（イベントIDが0）は待機のまま
+  bool matched = mutual && eventHash != 0;
   dbgMutual = mutual;
   dbgMatched = matched;
 
