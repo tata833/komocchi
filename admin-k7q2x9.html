@@ -110,6 +110,26 @@
   }
   .toast span { flex: 1; }
   .toast button { flex: none; background: none; border: 0; color: #fbc145; font-weight: 700; font-size: 14px; padding: 6px 8px; cursor: pointer; }
+
+  /* 受付に掲示する表。画面には出さず、「表を印刷する」を押したあとの印刷にだけ出す */
+  #sheet { display: none; width: 210mm; height: 297mm; padding: 13mm 18mm 10mm; flex-direction: column; gap: 4mm; background: #fff; }
+  #sheet.measure { display: flex; position: absolute; left: -9999px; top: 0; visibility: hidden; }
+  #sheet .brand { font-size: 15pt; }
+  #sheet .brand svg { width: 13mm; height: 10mm; }
+  #sheet h1 { font-size: 27pt; line-height: 1.3; }
+  #sheet .lead { font-size: 14pt; line-height: 1.5; }
+  #sheet .look svg { max-width: none; width: 88mm; margin-bottom: 1mm; }
+  #sheet .look th { font-size: 12pt; }
+  #sheet .look td { font-size: calc(16pt * var(--k)); padding: calc(1.55mm * var(--k)) 0; line-height: 1.4; }
+  #sheet .look .n { width: 17mm; font-size: calc(15pt * var(--k)); color: var(--text); }
+  #sheet .look .c { width: 12mm; }
+  #sheet .look .c i { width: calc(7mm * var(--k)); height: calc(7mm * var(--k)); }
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body.sheet-on { padding: 0; background: #fff; }
+    body.sheet-on > :not(#sheet) { display: none !important; }
+    body.sheet-on #sheet { display: flex; }
+  }
 </style>
 </head>
 <body>
@@ -126,6 +146,7 @@
   <div class="backbar" id="backbar" hidden><button class="link" data-tab="q">← 運営ページに戻る</button></div>
 </div></header>
 <main id="main"></main>
+<div id="sheet"></div>
 <footer class="foot" id="foot"><button class="link" data-tab="tune">調整（組み立て・試験用）</button></footer>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -242,7 +263,27 @@ function tabQuestions() {
       <a id="urlSite" href="./?new" target="_blank" rel="noopener"></a>
       <button class="btn small" data-a="qrSave" data-t="qrSite" data-n="komocchi-site">QRコードの画像を保存</button>
       <p class="hint">参加者全員に、同じURLを送ります。</p>
+    </section>
+    <section class="card">
+      <h2>受付に掲示する表</h2>
+      <p>質問ごとの光る場所と色を、A4の縦1枚に印刷します。</p>
+      <button class="btn small" data-a="sheet">表を印刷する</button>
+      <p class="hint">公開中の質問で作ります。質問を変えて公開したら、印刷し直してください。</p>
     </section>`;
+}
+// 受付に掲示する表。回答ページの送信後の画面と同じ一覧を、A4の縦1枚に入れて印刷する
+async function printSheet() {
+  const el = $('sheet');
+  el.innerHTML = `<p class="brand">${K.logoSVG()}${esc(live.brand)}</p><h1>質問ごとの光る場所と色</h1>
+    <p class="lead">共通点が2つ以上あると、共通した質問の場所が、その色で光ります。</p>${K.lookHTML(live)}`;
+  el.className = 'measure';
+  el.style.setProperty('--k', 1);
+  void el.offsetHeight;   // ここで文字の形の読み込みが始まる。圏外でも止まらないように、待つのは3秒まで
+  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]);
+  for (let k = 0.95; el.scrollHeight > el.clientHeight && k > 0.5; k -= 0.05) el.style.setProperty('--k', k);   // 長い質問文があれば、表を小さくして1枚に収める
+  el.className = '';
+  document.body.classList.add('sheet-on');
+  window.print();
 }
 function drawQR(id, text) {
   const box = $(id);
@@ -745,6 +786,7 @@ main.addEventListener('click', async e => {
     case 'revert':
       snapshot(); draft = clone(live); orderChanged = false; touch(true);
       return toast('公開中の内容に戻しました', true);
+    case 'sheet': return printSheet();
     case 'qrSave': {
       const box = $(b.dataset.t);
       const src = (box.querySelector('canvas') && box.querySelector('canvas').toDataURL('image/png')) || (box.querySelector('img') || {}).src;
