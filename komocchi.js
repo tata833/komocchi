@@ -32,6 +32,25 @@
     if (n > 1 && questions[n - 1].color === questions[0].color) questions[n - 1].color = 2;
   }
 
+  // 質問ごとの光る場所と色の一覧（リングの絵と表）。回答ページの送信後の画面に出す
+  // 場所と色は assignLook の結果をそのまま描くので、質問の数や文を変えると一緒に変わる
+  // 0番のLEDが真上。そこから時計回り（ファームの hexLeds と同じ番号）
+  function lookHTML(data) {
+    const step = 360 / LED_NUM, R = 80;
+    const arcs = data.questions.map(q => {
+      const n = q.leds.length, gap = n < LED_NUM ? 0.14 : 0;
+      return `<circle r="${R}" pathLength="${LED_NUM}" stroke="${PALETTE[q.color].hex}" stroke-dasharray="${n - gap} ${LED_NUM - n + gap}" transform="rotate(${-90 + (q.leds[0] - 0.5 + gap / 2) * step})"/>`;
+    }).join('');
+    const nums = data.questions.map((q, i) => {
+      const t = (q.leds[0] + q.leds[q.leds.length - 1]) / 2 * step * Math.PI / 180, r = R + 29;
+      return `<text x="${(r * Math.sin(t)).toFixed(1)}" y="${(-r * Math.cos(t)).toFixed(1)}">Q${i + 1}</text>`;
+    }).join('');
+    const rows = data.questions.map((q, i) => `<tr><td class="n">Q${i + 1}</td><td class="c"><i style="background:${PALETTE[q.color].hex}"></i></td><td class="q">${esc(q.title.join(''))}</td><td class="v">${PALETTE[q.color].name}</td></tr>`).join('');
+    return `<div class="look">
+      <svg viewBox="-126 -120 252 240" role="img" aria-label="リングの光る場所。紐の側を上にして、Q1が真上、そこから時計回りに番号順"><g fill="none" stroke-width="24">${arcs}</g><g class="nums">${nums}</g><path d="M0 -34 L9 -20 H-9 Z"/><text class="up" y="-4">紐の側</text><text class="up" y="16">が上</text></svg>
+      <table><thead><tr><th colspan="3">質問</th><th>色</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
   // ---------- データ ----------
   // questions.json を読んだあとの形にそろえる。選択肢は "文字" でも {label} でもよい
   function normalize(data) {
@@ -266,7 +285,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   window.K = {
-    NQ, NC, LED_NUM, PALETTE, assignLook, normalize, check, encodeConfig, eventHash, matchParams, encodeSim, decodeAnswers,
+    NQ, NC, LED_NUM, PALETTE, assignLook, lookHTML, normalize, check, encodeConfig, eventHash, matchParams, encodeSim, decodeAnswers,
     logoSVG, hasBluetooth, connectBadge, bleError,
     listLoad, listSave, listFind, cleanId, listSend, listWritten, listRename, unitName, esc,
   };

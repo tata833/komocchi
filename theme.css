@@ -50,3 +50,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 16px 20px; }
 .alert { background: var(--warn-bg); color: var(--warn-text); border-radius: 16px; padding: 12px 16px; font-size: 13px; line-height: 1.6; }
 .alert.err { background: #fde8e4; color: var(--error); }
+
+/* 質問ごとの光る場所と色の一覧（komocchi.js の lookHTML） */
+.look svg { display: block; width: 100%; max-width: 270px; margin: 0 auto 10px; }
+.look svg text { font-weight: 700; font-size: 14px; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+.look svg text.up { font-size: 13px; fill: var(--sub); }
+.look svg path { fill: var(--sub); }
+.look table { width: 100%; border-collapse: collapse; }
+.look th { text-align: left; font-size: 12px; line-height: 1.5; color: var(--sub); padding: 0 0 4px; }
+.look td { border-top: 1px solid var(--border); padding: 8px 0; font-size: 14px; line-height: 1.5; font-weight: 700; }
+.look .n { width: 34px; font-size: 13px; color: var(--sub); }
+.look .c { width: 26px; }
+.look .c i { display: block; width: 16px; height: 16px; border-radius: 50%; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.look th:last-child, .look .v { text-align: right; white-space: nowrap; padding-left: 8px; }
