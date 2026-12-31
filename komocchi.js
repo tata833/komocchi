@@ -47,7 +47,7 @@
     }).join('');
     const rows = data.questions.map((q, i) => `<tr><td class="n">Q${i + 1}</td><td class="c"><i style="background:${PALETTE[q.color].hex}"></i></td><td class="q">${esc(q.title.join(''))}</td><td class="v">${PALETTE[q.color].name}</td></tr>`).join('');
     return `<div class="look">
-      <svg viewBox="-126 -120 252 240" role="img" aria-label="リングの光る場所。紐の側を上にして、Q1が真上、そこから時計回りに番号順"><g fill="none" stroke-width="24">${arcs}</g><g class="nums">${nums}</g><path d="M0 -34 L9 -20 H-9 Z"/><text class="up" y="-4">紐の側</text><text class="up" y="16">が上</text></svg>
+      <svg viewBox="-126 -120 252 240" role="img" aria-label="リングの光る場所。Q1が真上、そこから時計回りに番号順"><g fill="none" stroke-width="24">${arcs}</g><g class="nums">${nums}</g></svg>
       <table><thead><tr><th colspan="3">質問</th><th>色</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
